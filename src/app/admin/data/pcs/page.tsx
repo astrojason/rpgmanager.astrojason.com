@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/ImageUploadField";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
@@ -369,25 +370,25 @@ export default function PCsManagementPage() {
 
                   {/* Character Image URL */}
                   <div className="mb-4">
-                    <div className="grim-label mb-1.5">Character Image URL</div>
-                    <input
-                      type="text"
+                    <ImageUploadField
+                      label="Character Image"
+                      folder="pcs"
                       value={formData.image || ""}
-                      onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                      onChange={(url) => setFormData({ ...formData, image: url })}
                       placeholder="https://example.com/character.jpg"
-                      className={inputClassName}
+                      inputClassName={inputClassName}
                     />
                   </div>
 
                   {/* Character GIF URL */}
                   <div className="mb-4">
-                    <div className="grim-label mb-1.5">Character GIF URL</div>
-                    <input
-                      type="text"
+                    <ImageUploadField
+                      label="Character GIF"
+                      folder="pcs"
                       value={formData.gif || ""}
-                      onChange={(e) => setFormData({ ...formData, gif: e.target.value })}
+                      onChange={(url) => setFormData({ ...formData, gif: url })}
                       placeholder="https://example.com/character.gif"
-                      className={inputClassName}
+                      inputClassName={inputClassName}
                     />
                   </div>
 

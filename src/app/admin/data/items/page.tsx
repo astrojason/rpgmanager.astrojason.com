@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/ImageUploadField";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import MarkdownEditor from "@/components/MarkdownEditor";
@@ -217,8 +218,7 @@ export default function ItemsManagementPage() {
                 </div>
 
                 <div className="mb-4">
-                  <div className="grim-label mb-1.5">Image URL</div>
-                  <input type="text" value={formData.image || ""} onChange={e => setFormData({ ...formData, image: e.target.value })} className={fieldClass} placeholder="/images/items/example.png" />
+                  <ImageUploadField label="Image" folder="items" value={formData.image || ""} onChange={url => setFormData({ ...formData, image: url })} inputClassName={fieldClass} placeholder="/images/items/example.png" />
                 </div>
 
                 <div className="mb-4">

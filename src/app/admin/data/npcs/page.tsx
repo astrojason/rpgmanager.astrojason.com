@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/ImageUploadField";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
@@ -609,12 +610,12 @@ export default function NPCsManagementPage() {
                 </div>
 
                 <div className="mb-4">
-                  <div className="grim-label mb-1.5">Image URL</div>
-                  <input
-                    type="text"
+                  <ImageUploadField
+                    label="Image"
+                    folder="npcs"
                     value={formData.image || ""}
-                    onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                    className={fieldClass}
+                    onChange={(url) => setFormData({ ...formData, image: url })}
+                    inputClassName={fieldClass}
                     placeholder="/images/npcs/example.png"
                   />
                 </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/ImageUploadField";
 import Image from "next/image";
 import { Faction } from "@/types/interfaces";
 import MarkdownEditor from "@/components/MarkdownEditor";
@@ -281,12 +282,12 @@ export default function FactionsManagementPage() {
                   </div>
 
                   <div className="mb-6">
-                    <div className="grim-label mb-1.5">Image URL</div>
-                    <input
-                      type="text"
+                    <ImageUploadField
+                      label="Image"
+                      folder="factions"
                       value={formData.image || ""}
-                      onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                      className={inputStyle}
+                      onChange={(url) => setFormData({ ...formData, image: url })}
+                      inputClassName={inputStyle}
                       placeholder="https://example.com/faction-logo.jpg"
                     />
                   </div>

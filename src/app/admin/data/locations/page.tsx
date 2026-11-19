@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/ImageUploadField";
 import { useState, useRef } from "react";
 import Image from "next/image";
 import { Location } from "@/types/interfaces";
@@ -262,12 +263,12 @@ export default function LocationsManagementPage() {
 
                   {/* Map Image URL */}
                   <div>
-                    <label className="grim-label">Map Image URL</label>
-                    <input
-                      type="text"
+                    <ImageUploadField
+                      label="Map Image"
+                      folder="maps"
                       value={formData.mapImg || ""}
-                      onChange={(e) => setFormData({ ...formData, mapImg: e.target.value })}
-                      className={fieldClass}
+                      onChange={(url) => setFormData({ ...formData, mapImg: url })}
+                      inputClassName={fieldClass}
                       placeholder="https://example.com/map.jpg"
                     />
                   </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/ImageUploadField";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Deity, UserNote } from "@/types/interfaces";
@@ -217,8 +218,7 @@ export default function DeitiesManagementPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="grim-label block mb-1.5">Image URL</label>
-                      <input type="text" value={form.image || ""} onChange={e => setForm(f => ({ ...f, image: e.target.value }))} className={inputStyle} placeholder="https://…" />
+                      <ImageUploadField label="Image" folder="deities" value={form.image || ""} onChange={url => setForm(f => ({ ...f, image: url }))} inputClassName={inputStyle} />
                     </div>
                   </div>
 
