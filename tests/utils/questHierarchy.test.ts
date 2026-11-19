@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getChildQuests, getParentCandidates, getParentQuest } from '@/utils/questHierarchy';
+import { getChildQuests, getParentCandidates, getParentQuest, orderQuestsByHierarchy } from '@/utils/questHierarchy';
 import type { Quest } from '@/types/interfaces';
 
 const q = (id: string, parent_id?: string | null): Quest => ({ id, name: `Quest ${id}`, notes: [], status: 'active', parent_id });
@@ -23,5 +23,23 @@ describe('questHierarchy', () => {
     expect(getParentCandidates(quests, '1').map(c => c.id)).toEqual(['4']);
     expect(getParentCandidates(quests, '2').map(c => c.id)).toEqual(['1', '4', '5']);
     expect(getParentCandidates(quests, '4').map(c => c.id)).toEqual(['1', '2', '3', '5']);
+  });
+
+  describe('orderQuestsByHierarchy', () => {
+    const flat = (list: Quest[]) => orderQuestsByHierarchy(list).map(e => `${e.depth}:${e.quest.id}`);
+
+    it('places children directly under their parent with increasing depth', () => {
+      // listed out of order on purpose
+      expect(flat([q('3', '2'), q('4'), q('2', '1'), q('1'), q('5', '1')])).toEqual(['0:4', '0:1', '1:2', '2:3', '1:5']);
+    });
+
+    it('treats a quest whose parent is not in the list as top-level', () => {
+      expect(flat([q('2', '1'), q('3', '2')])).toEqual(['0:2', '1:3']);
+    });
+
+    it('returns every quest exactly once even when the data contains a cycle', () => {
+      const result = orderQuestsByHierarchy([q('1', '2'), q('2', '1'), q('3')]);
+      expect(result.map(e => e.quest.id).sort()).toEqual(['1', '2', '3']);
+    });
   });
 });

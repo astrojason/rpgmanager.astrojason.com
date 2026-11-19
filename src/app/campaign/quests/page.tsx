@@ -18,6 +18,9 @@ import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
 import Link from "next/link";
 import { QUEST_STATUS_OPTIONS, isQuestEnded } from "@/utils/questStatus";
+import { orderQuestsByHierarchy } from "@/utils/questHierarchy";
+
+const DEPTH_INDENT = ["", "ml-8", "ml-16"];
 
 const STATUS_TONE: Record<string, { chip: string; word: string; rail: string; railClass: string; glow: boolean }> = {
   active:       { chip: "is-ember",  word: "active",       rail: "var(--grim-ember)",   railClass: "bg-grim-ember",   glow: true },
@@ -327,7 +330,7 @@ export default function QuestsPage() {
             </div>
           </div>
         ) : (
-          filteredQuests.map((quest) => {
+          orderQuestsByHierarchy(filteredQuests).map(({ quest, depth }) => {
             const tone = getTone(quest.status);
             const notes = normalizeQuestNotes(quest);
             const isClosed = isQuestEnded(quest.status);
@@ -337,7 +340,8 @@ export default function QuestsPage() {
               <section
                 key={quest.id}
                 ref={(el) => { questRefs.current[quest.id] = el; }}
-                className={`grim-tome${isActive ? " is-bordered" : ""} p-0 overflow-hidden flex scroll-mt-6`}
+                data-quest-depth={depth}
+                className={`grim-tome${isActive ? " is-bordered" : ""} p-0 overflow-hidden flex scroll-mt-6 ${DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)]}`}
               >
                 {/* Left color rail */}
                 <div
