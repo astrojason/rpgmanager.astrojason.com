@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import sharp from 'sharp';
 
 const saveMock = vi.fn();
-const fileMock = vi.fn(() => ({ save: saveMock }));
+const fileMock = vi.fn((_path: string) => ({ save: saveMock }));
 const bucketMock = vi.fn(() => ({ name: 'test-bucket.appspot.com', file: fileMock }));
 
 vi.mock('firebase-admin/storage', () => ({
@@ -22,11 +23,13 @@ function uploadRequest(opts: { file?: File | null; folder?: string; role?: strin
   });
 }
 
+let realPng: Buffer;
 const png = (size = 10, name = 'pic.png') =>
-  new File([new Uint8Array(size)], name, { type: 'image/png' });
+  new File([size > 1000 ? new Uint8Array(size) : new Uint8Array(realPng)], name, { type: 'image/png' });
 
 describe('upload endpoint POST', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    realPng = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: '#335' } }).png().toBuffer();
     saveMock.mockReset();
     saveMock.mockResolvedValue(undefined);
     fileMock.mockClear();
@@ -38,11 +41,27 @@ describe('upload endpoint POST', () => {
     const res = await POST(uploadRequest({ file: png(), folder: 'npcs' }));
     expect(res.status).toBe(200);
     const { url } = await res.json();
-    expect(url).toMatch(/^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/test-bucket\.appspot\.com\/o\/npcs%2F[\w-]+\.png\?alt=media&token=[\w-]+$/);
-    expect(fileMock.mock.calls[0][0]).toMatch(/^npcs\/[\w-]+\.png$/);
+    expect(url).toMatch(/^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/test-bucket\.appspot\.com\/o\/npcs%2F[\w-]+\.webp\?alt=media&token=[\w-]+$/);
+    expect(fileMock.mock.calls[0][0]).toMatch(/^npcs\/[\w-]+\.webp$/);
     const [, saveOpts] = saveMock.mock.calls[0];
-    expect(saveOpts.contentType).toBe('image/png');
+    expect(saveOpts.contentType).toBe('image/webp');
     expect(saveOpts.metadata.metadata.firebaseStorageDownloadTokens).toBeTruthy();
+  });
+
+  it('resizes and re-encodes the image before storing it', async () => {
+    const { POST } = await import('@/app/api/data/upload/route');
+    await POST(uploadRequest({ file: png(), folder: 'npcs' }));
+    const stored = await sharp(saveMock.mock.calls[0][0]).metadata();
+    expect(stored.format).toBe('webp');
+    expect(stored.width).toBe(800);
+  });
+
+  it('rejects bytes that are not really an image', async () => {
+    const { POST } = await import('@/app/api/data/upload/route');
+    const res = await POST(uploadRequest({ file: new File(['hello'], 'fake.png', { type: 'image/png' }), folder: 'npcs' }));
+    expect(res.status).toBe(415);
+    expect((await res.json()).error).toMatch(/image/i);
+    expect(saveMock).not.toHaveBeenCalled();
   });
 
   it('rejects players with 403', async () => {

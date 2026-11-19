@@ -1,20 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
-import { getStorage } from 'firebase-admin/storage';
 import { verifyRequestAuth } from '@/lib/apiAuth';
-import { getAdminApp } from '@/lib/firebaseAdmin';
+import { uploadToStorage } from '@/lib/storageUpload';
+import { processImage } from '@/lib/imageProcess';
 import { isPrivilegedRole } from '@/lib/apiHelpers';
 
 // Hosting platforms cap request bodies (~4.5MB on Vercel), so stay under that.
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 // SVG is deliberately excluded: it can carry scripts.
-const EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-};
+const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 export const UPLOAD_FOLDERS = ['npcs', 'pcs', 'deities', 'factions', 'items', 'maps'] as const;
 
@@ -36,29 +31,20 @@ export async function POST(request: NextRequest) {
     if (!(UPLOAD_FOLDERS as readonly string[]).includes(folder)) {
       return fail(`Invalid folder "${folder}". Expected one of: ${UPLOAD_FOLDERS.join(', ')}`, 400);
     }
-    const ext = EXTENSIONS[file.type];
-    if (!ext) {
-      return fail(`Unsupported file type "${file.type || 'unknown'}". Allowed: ${Object.keys(EXTENSIONS).join(', ')}`, 415);
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return fail(`Unsupported file type "${file.type || 'unknown'}". Allowed: ${ALLOWED_TYPES.join(', ')}`, 415);
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       return fail(`File is ${(file.size / 1024 / 1024).toFixed(1)}MB; the limit is ${MAX_UPLOAD_BYTES / 1024 / 1024}MB`, 413);
     }
 
-    const bucket = getStorage(getAdminApp()).bucket(
-      process.env.FIREBASE_STORAGE_BUCKET || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-    );
-    const path = `${folder}/${randomUUID()}.${ext}`;
-    const token = randomUUID();
-    await bucket.file(path).save(Buffer.from(await file.arrayBuffer()), {
-      contentType: file.type,
-      resumable: false,
-      metadata: {
-        cacheControl: 'public, max-age=31536000, immutable',
-        metadata: { firebaseStorageDownloadTokens: token },
-      },
-    });
-
-    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+    let processed;
+    try {
+      processed = await processImage(Buffer.from(await file.arrayBuffer()), file.type, folder);
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e), 415);
+    }
+    const url = await uploadToStorage(`${folder}/${randomUUID()}.${processed.ext}`, processed.data, processed.contentType);
     return NextResponse.json({ url });
   } catch (error) {
     console.error('POST /api/data/upload failed', error);
