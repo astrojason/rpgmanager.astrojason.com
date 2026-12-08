@@ -127,7 +127,7 @@ export function useCrudResource<T>(config: UseCrudResourceConfig<T>) {
         const text = await res.text().catch(() => "");
         throw new Error(text || saveErrorMessage(isCreating));
       }
-      const result = await res.json().catch(() => null) as { data?: unknown } | null;
+      const result = await res.json() as { data?: unknown } | null;
       await queryClient.invalidateQueries({ queryKey });
       const resolved = resolveSelected(payload, result?.data, isCreating);
       setSelected(selectAfterSave ? resolved : null);

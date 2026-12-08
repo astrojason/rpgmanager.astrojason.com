@@ -92,8 +92,10 @@ export default function ItemDetailPage() {
         body: JSON.stringify(data),
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? `Server error ${res.status}`);
+        let errorMsg = `Server error ${res.status}`;
+        try { const body = await res.json(); if (body.error) errorMsg = body.error; }
+        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
+        throw new Error(errorMsg);
       }
       await queryClient.invalidateQueries({ queryKey: ['/api/data/items'] });
       setShowEditForm(false);
@@ -115,8 +117,10 @@ export default function ItemDetailPage() {
         try {
           const res = await authFetch(`/api/data/items?id=${item.id}`, { method: "DELETE" });
           if (!res.ok) {
-            const body = await res.json().catch(() => ({}));
-            throw new Error(body.error ?? `Server error ${res.status}`);
+            let errorMsg = `Server error ${res.status}`;
+            try { const body = await res.json(); if (body.error) errorMsg = body.error; }
+            catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
+            throw new Error(errorMsg);
           }
           router.push("/campaign/items");
         } catch (e) {
@@ -136,8 +140,10 @@ export default function ItemDetailPage() {
         body: JSON.stringify({ id: item.id, notes }),
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? `Server error ${res.status}`);
+        let errorMsg = `Server error ${res.status}`;
+        try { const body = await res.json(); if (body.error) errorMsg = body.error; }
+        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
+        throw new Error(errorMsg);
       }
       await queryClient.invalidateQueries({ queryKey: ['/api/data/items'] });
     } catch (e) {

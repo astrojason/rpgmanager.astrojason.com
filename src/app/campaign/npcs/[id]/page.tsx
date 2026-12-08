@@ -104,8 +104,10 @@ export default function NPCDetailPage() {
         body: JSON.stringify(data),
       });
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error ?? `Server error ${response.status}`);
+        let errorMsg = `Server error ${response.status}`;
+        try { const body = await response.json(); if (body.error) errorMsg = body.error; }
+        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
+        throw new Error(errorMsg);
       }
       await queryClient.invalidateQueries({ queryKey: ['/api/data/npcs'] });
       setShowEditForm(false);
@@ -127,8 +129,10 @@ export default function NPCDetailPage() {
         try {
           const response = await authFetch(`/api/data/npcs?id=${npc.id}`, { method: "DELETE" });
           if (!response.ok) {
-            const body = await response.json().catch(() => ({}));
-            throw new Error(body.error ?? `Server error ${response.status}`);
+            let errorMsg = `Server error ${response.status}`;
+            try { const body = await response.json(); if (body.error) errorMsg = body.error; }
+            catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
+            throw new Error(errorMsg);
           }
           router.push("/campaign/npcs");
         } catch (e) {
@@ -148,8 +152,10 @@ export default function NPCDetailPage() {
         body: JSON.stringify({ id: npc.id, notes: updatedNotes }),
       });
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error ?? `Server error ${response.status}`);
+        let errorMsg = `Server error ${response.status}`;
+        try { const body = await response.json(); if (body.error) errorMsg = body.error; }
+        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
+        throw new Error(errorMsg);
       }
       await queryClient.invalidateQueries({ queryKey: ['/api/data/npcs'] });
     } catch (e) {
