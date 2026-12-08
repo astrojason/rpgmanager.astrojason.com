@@ -36,7 +36,7 @@ export default function ChangelogPage() {
         {data.entries.map(e => (
           <li
             key={e.hash}
-            className="grim-mono flex items-baseline gap-3 py-2 border-b border-grim-line text-lg"
+            className="grim-mono flex items-baseline gap-3 py-2 border-b border-grim-line text-lg odd:bg-gray-500/10 hover:bg-gray-500/20 transition-colors"
           >
             <span className="text-grim-ink-4 min-w-22 shrink-0">{e.date}</span>
             <code className="text-grim-gold shrink-0">{e.hash}</code>
