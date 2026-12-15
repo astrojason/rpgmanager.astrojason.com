@@ -22,6 +22,16 @@ export function safeJsonParse<T>(value: unknown, fallback: T): T {
 }
 
 /**
+ * Parse a JSON array column (notes, reminders, ...). Anything that is not a JSON array —
+ * null, malformed text, or a legacy object — yields an empty array, so list endpoints never
+ * 500 on, or try to "repair", a single odd row.
+ */
+export function parseJsonArray<T = unknown>(value: unknown): T[] {
+  const parsed = safeJsonParse<unknown>(value, []);
+  return Array.isArray(parsed) ? (parsed as T[]) : [];
+}
+
+/**
  * Server-side enforcement of the "hidden from players" / "GM notes" concepts: drops rows
  * marked hidden and strips gm_notes for anyone who isn't admin/dm. Must run on every GET
  * route that returns hidden/gm_notes fields — the client-side badges/filters are a UX

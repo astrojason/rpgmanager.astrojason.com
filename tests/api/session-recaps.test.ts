@@ -44,6 +44,21 @@ describe('session recaps endpoint', () => {
     ]);
   });
 
+  it('never writes to the database on GET, even when a row holds legacy non-array notes', async () => {
+    mockDb.execute
+      .mockResolvedValueOnce({ rows: [{ id: 1, date: 'd', title: 't', recap: 'r', notes: '{"legacy":true}' }] })
+      .mockResolvedValue({ rows: [] });
+
+    const { GET } = await import('@/app/api/data/session-recaps/route');
+    const res = await GET();
+    const body = await res.json();
+
+    expect(body[0].notes).toEqual([]);
+    expect(mockDb.transaction).not.toHaveBeenCalled();
+    const sqls = mockDb.execute.mock.calls.map(c => String(typeof c[0] === 'string' ? c[0] : c[0]?.sql));
+    expect(sqls.some(s => /DELETE|INSERT|UPDATE/i.test(s))).toBe(false);
+  });
+
   it('creates recap and returns assigned id', async () => {
     mockDb.execute.mockResolvedValueOnce({ lastInsertRowid: 11 });
     const { POST } = await import('@/app/api/data/session-recaps/route');

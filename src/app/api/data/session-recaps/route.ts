@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { SessionRecap } from '@/types/interfaces';
 import { verifyRequestAuth } from '@/lib/apiAuth';
-import { genUUID } from '@/lib/id';
-import { notFound, notesPatchHandler, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { notFound, notesPatchHandler, parseJsonArray, requireId, withErrorHandling } from '@/lib/apiHelpers';
 
 async function replaceTagsForRecap(
     db: ReturnType<typeof getDb>,
@@ -72,7 +71,7 @@ export async function GET(request?: NextRequest) {
                 recap: r.recap !== undefined ? String(r.recap) : '',
                 author: r.author !== undefined ? String(r.author) : undefined,
                 session_number: r.session_number !== undefined && r.session_number !== null ? Number(r.session_number) : null,
-                notes: r.notes ? JSON.parse(String(r.notes)) : [],
+                notes: parseJsonArray(r.notes),
                 tagged_npcs: npcMap.get(id) ?? [],
                 tagged_locations: locMap.get(id) ?? [],
                 tagged_quests: questMap.get(id) ?? [],
@@ -81,44 +80,6 @@ export async function GET(request?: NextRequest) {
                 tagged_deities: deityMap.get(id) ?? [],
             };
         });
-        // Auto-migrate: add ids and defaults
-        let mutated = false;
-        const used = new Set<string>();
-        for (const r of data) if (r.id) used.add(r.id);
-        for (const recap of data) {
-            if (!recap.id) {
-                let id: string;
-                do { id = genUUID(); } while (used.has(id));
-                recap.id = id; used.add(id); mutated = true;
-            }
-            if (!Array.isArray(recap.notes)) {
-                recap.notes = [];
-                mutated = true;
-            }
-        }
-        if (mutated) {
-            const tx = await db.transaction('write');
-            try {
-                await tx.execute(`DELETE FROM ${TABLE}`);
-                for (const r of data) {
-                    const id = r.id ?? '';
-                    const date = r.date ?? '';
-                    const title = r.title ?? '';
-                    const recap = r.recap ?? '';
-                    const author = typeof r.author === 'string' ? r.author : null;
-                    const notes = JSON.stringify(r.notes ?? []);
-                    const sessionNumber = typeof r.session_number === 'number' ? r.session_number : null;
-                    await tx.execute({
-                        sql: `INSERT INTO ${TABLE} (id,date,title,recap,author,notes,session_number) VALUES (?,?,?,?,?,?,?)`,
-                        args: [id, date, title, recap, author, notes, sessionNumber]
-                    });
-                }
-                await tx.commit();
-            } catch (e) {
-                await tx.rollback();
-                throw e;
-            }
-        }
         return NextResponse.json(data);
     }, 'Error reading Session Recaps file:', 'Failed to load Session Recaps');
 }
