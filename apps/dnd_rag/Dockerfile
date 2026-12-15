@@ -11,6 +11,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY config.py ingest.py normalize.py query.py server.py ./
+# Written by scripts/deploy_to_server.sh; the glob lets a plain `docker compose build` go without it.
+COPY VERSION changelog.tx[t] ./
 
 EXPOSE 8765
 

@@ -686,20 +686,28 @@ async def query_endpoint(req: QueryRequest):
     return StreamingResponse(generate(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+_PROJECT_ROOT = Path(__file__).parent
+
+
 @app.get("/changelog")
-async def changelog():
-    import subprocess, os
-    result = subprocess.run(
-        ['git', 'log', '--pretty=format:%h|%s|%ad', '--date=short', '-n', '50'],
-        capture_output=True, text=True, cwd=os.path.dirname(os.path.abspath(__file__))
-    )
-    entries = []
-    for line in result.stdout.strip().split('\n'):
-        if '|' in line:
-            parts = line.split('|', 2)
-            entries.append({'hash': parts[0], 'message': parts[1], 'date': parts[2] if len(parts) > 2 else ''})
-    version = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'VERSION')).read().strip()
-    return {'version': version, 'entries': entries}
+def changelog():
+    import subprocess
+    from fastapi import HTTPException
+    # deploy_to_server.sh packages the log, because the Docker image has neither git nor the repo
+    packaged = _PROJECT_ROOT / "changelog.txt"
+    if packaged.exists():
+        log = packaged.read_text(encoding="utf-8")
+    else:
+        try:
+            log = subprocess.run(
+                ["git", "log", "--pretty=format:%h%x09%ad%x09%s", "--date=short", "-n", "50"],
+                capture_output=True, text=True, cwd=_PROJECT_ROOT, check=True,
+            ).stdout
+        except (OSError, subprocess.CalledProcessError) as exc:
+            reason = (getattr(exc, "stderr", None) or str(exc)).strip()
+            raise HTTPException(500, f"Could not read the git log: {reason}") from exc
+    entries = [dict(zip(("hash", "date", "message"), line.split("\t", 2))) for line in log.splitlines() if line]
+    return {"version": (_PROJECT_ROOT / "VERSION").read_text().strip(), "entries": entries}
 
 
 @app.post("/reload")
