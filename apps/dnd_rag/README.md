@@ -40,6 +40,15 @@ python query.py "What happened in the last session?"
 python query.py "What do we know about the merchant guild?"
 ```
 
+## Vault checks
+
+`python lint.py` is read-only and prints four reports; name some to run just those (`python lint.py links orphans`):
+
+- `links`: `[[links]]` that match no note or attachment (aliases, `#headings`, folder paths and `![[embeds]]` are resolved)
+- `orphans`: notes no other note links to
+- `blanks`: empty notes
+- `pronunciations`: NPCs whose `pronunciation:` property is missing or empty
+
 ## Configuration
 
 All settings are in [config.py](config.py):
