@@ -209,7 +209,7 @@ def _load_index() -> None:
             _state["loaded"] = False
             _state["loading_step"] = None
             _state["loading_started_at"] = None
-            _state["error"] = "Not yet indexed. Run sync_to_server.sh on the Mac to build the index."
+            _state["error"] = "Not yet indexed. Run the dnd-ingest job (cron-jobs/jobs/dnd-ingest/sync_to_server.sh) on the Mac to build the index."
             print(f"[server] {_state['error']}", file=sys.stderr)
             return
         chroma_collection = chroma_client.get_collection("dnd_campaign")
