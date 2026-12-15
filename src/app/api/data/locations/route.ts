@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
 import { safeImageSrc, sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 
 const TABLE = 'locations';
 
@@ -26,8 +26,8 @@ export async function GET(request?: NextRequest) {
       detail: sanitizeText(r.detail),
       hidden: !!r.hidden,
       gm_notes: sanitizeOptionalText(r.gm_notes),
-      notes: r.notes ? JSON.parse(String(r.notes)) : [],
-      locations: r.locations ? JSON.parse(String(r.locations)) : undefined,
+      notes: parseJsonArray(r.notes),
+      locations: r.locations ? parseJsonArray(r.locations) : undefined,
     }));
     return NextResponse.json(filterForRole(data, authResult.user?.role ?? null));
   }, 'Error reading Locations file:', 'Failed to load Locations');

@@ -3,7 +3,7 @@ import { NPC } from '@/types/interfaces';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
 import { sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, isPrivilegedRole, notFound, notesPatchHandler, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, isPrivilegedRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 import { ServerUserRole } from '@/lib/apiAuth';
 
 const TABLE = 'npcs';
@@ -39,7 +39,7 @@ function rowToNPC(row: Record<string, unknown>, factions: string[], linked_npcs:
         hidden: row.hidden ? true : false,
         nameHidden: row.nameHidden ? true : false,
         hide_name: row.hide_name ? true : false,
-        notes: row.notes ? JSON.parse(String(row.notes)) : [],
+        notes: parseJsonArray(row.notes),
         gm_notes: sanitizeOptionalText(row.gm_notes),
         linked_npcs,
     };

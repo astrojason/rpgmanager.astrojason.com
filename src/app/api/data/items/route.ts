@@ -3,7 +3,7 @@ import { Item } from '@/types/interfaces';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
 import { sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 
 const TABLE = 'items';
 
@@ -25,7 +25,7 @@ function rowToItem(
         image: sanitizeOptionalText(row.image),
         hidden: row.hidden ? true : false,
         gm_notes: sanitizeOptionalText(row.gm_notes),
-        notes: row.notes ? JSON.parse(String(row.notes)) : [],
+        notes: parseJsonArray(row.notes),
         tagged_npcs: npcs,
         tagged_pcs: pcs,
         tagged_locations: locations,

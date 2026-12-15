@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
 import { sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, notFound, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 
 // Ensure Node.js runtime and disable caching for fresh reads/writes
 export const runtime = 'nodejs';
@@ -26,7 +26,7 @@ function rowToPC(row: Record<string, unknown>, factions: string[]) {
     // Keep null instead of stringifying null/undefined so user mapping works
     player: row.player === null || row.player === undefined ? null : sanitizeText(row.player),
     gm_notes: sanitizeOptionalText(row.gm_notes),
-    notes: row.notes ? JSON.parse(String(row.notes)) : [],
+    notes: parseJsonArray(row.notes),
     factions,
   };
 }

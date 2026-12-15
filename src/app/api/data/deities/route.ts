@@ -3,7 +3,7 @@ import { Deity } from '@/types/interfaces';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
 import { safeImageSrc, sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 
 const TABLE = 'deities';
 
@@ -58,7 +58,7 @@ export async function GET(request?: NextRequest) {
                 image: safeImageSrc(r.image),
                 hidden: !!r.hidden,
                 gm_notes: sanitizeOptionalText(r.gm_notes),
-                notes: r.notes ? JSON.parse(String(r.notes)) : [],
+                notes: parseJsonArray(r.notes),
                 tagged_recaps: recapMap.get(id) ?? [],
                 tagged_quests: questMap.get(id) ?? [],
                 symbol: sanitizeOptionalText(r.symbol),

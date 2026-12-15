@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
-import { withErrorHandling } from '@/lib/apiHelpers';
+import { withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 
 const TABLE = 'next_session';
 
@@ -17,7 +17,7 @@ export async function GET(request?: NextRequest) {
     const data = {
       date: r.date ?? '',
       agenda: r.agenda ?? '',
-      reminders: r.reminders ? JSON.parse(String(r.reminders)) : [],
+      reminders: parseJsonArray(r.reminders),
       currentGameDate: r.currentGameDate ?? '',
       location: r.location ?? undefined,
       notes: r.notes ?? undefined,

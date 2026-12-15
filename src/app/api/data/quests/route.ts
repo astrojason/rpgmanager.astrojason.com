@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { verifyRequestAuth } from '@/lib/apiAuth';
 import { sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, isPrivilegedRole, notFound, notesPatchHandler, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, isPrivilegedRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
 
 const TABLE = 'quests';
 
@@ -91,7 +91,7 @@ export async function GET(request?: NextRequest) {
             return {
                 id,
                 name: sanitizeText(r.name),
-                notes: r.notes ? JSON.parse(String(r.notes)) : [],
+                notes: parseJsonArray(r.notes),
                 status: sanitizeText(r.status) || 'active',
                 parent_id: r.parent_id === null || r.parent_id === undefined ? null : String(r.parent_id),
                 parent_hidden: !!r.parent_hidden,
