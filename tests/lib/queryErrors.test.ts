@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { clearQueryErrors, createQueryClient, getQueryErrors, pushQueryError, dismissQueryError } from '@/lib/queryClient';
+import { STALE_TIME_MS, clearQueryErrors, createQueryClient, getQueryErrors, pushQueryError, dismissQueryError } from '@/lib/queryClient';
 
 beforeEach(() => clearQueryErrors());
 
@@ -28,5 +28,10 @@ describe('query error store', () => {
     const [{ id }] = getQueryErrors();
     dismissQueryError(id);
     expect(getQueryErrors()).toHaveLength(0);
+  });
+
+  it('treats data as stale within minutes so players see DM edits during a session', () => {
+    expect(STALE_TIME_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+    expect(createQueryClient().getDefaultOptions().queries?.staleTime).toBe(STALE_TIME_MS);
   });
 });

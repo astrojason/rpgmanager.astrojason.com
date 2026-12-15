@@ -1,7 +1,14 @@
 import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { toErrorMessage } from '@/components/ErrorBlock';
 
-const DAY = 1000 * 60 * 60 * 24;
+const MINUTE = 1000 * 60;
+const DAY = MINUTE * 60 * 24;
+
+/**
+ * How long fetched data is trusted before a refetch on focus/mount. The DM edits during play, so
+ * players must see changes within minutes — not a day later. Cached data still shows instantly.
+ */
+export const STALE_TIME_MS = 2 * MINUTE;
 
 const NOT_SIGNED_IN = 'User is not authenticated';
 
@@ -48,7 +55,7 @@ export function createQueryClient(): QueryClient {
         }),
         defaultOptions: {
             queries: {
-                staleTime: DAY,
+                staleTime: STALE_TIME_MS,
                 gcTime: DAY,
             },
         },
