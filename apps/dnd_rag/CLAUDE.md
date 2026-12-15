@@ -24,7 +24,7 @@ Work is not complete until the server starts cleanly and queries return grounded
 
 ## Test-driven workflow
 
-No automated tests exist yet. New features should add pytest tests before implementation.
+Run `.venv/bin/python -m pytest`. New features should add pytest tests before implementation.
 
 ## Error handling
 

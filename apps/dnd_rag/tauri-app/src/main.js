@@ -1548,19 +1548,52 @@ let _threads = [];
 let _pcNames = [];
 let _pcNamesLoaded = false;
 
+// ── Plot Threads.md ─────────────────────────────────────────────────────
+// The server can't see the vault, so the app reads the note fresh for every change and sends its text.
+const THREADS_DIR  = `${VAULT_PATH}/03 Story`;
+const THREADS_NAME = 'Plot Threads.md';
+
+async function readThreadsNote() {
+  const entries = await invoke('read_dir', { path: THREADS_DIR });
+  if (!entries.some(e => e.name === THREADS_NAME)) return '';
+  return invoke('read_text_file', { path: `${THREADS_DIR}/${THREADS_NAME}` });
+}
+
+async function threadsRequest(method, path, body) {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: await readThreadsNote(), ...body }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data));
+  if (data.markdown) {
+    await invoke('write_text_file', { path: `${THREADS_DIR}/${THREADS_NAME}`, content: data.markdown });
+  }
+  _threads = data.threads;
+  return data;
+}
+
+// Tauri commands reject with plain strings
+const errorText = e => (typeof e === 'string' ? e : e.message);
+
 // ── Threads tab ─────────────────────────────────────────────────────────
+const _threadsEmptyHtml = document.getElementById('threads-empty').innerHTML;
+
 async function loadThreadsTab() {
+  const empty = document.getElementById('threads-empty');
   try {
-    const res = await fetch(`${API}/threads`);
-    const data = await res.json();
-    _threads = data.threads || [];
+    await threadsRequest('POST', '/threads/parse');
     if (!_pcNamesLoaded) {
       _pcNames = await getActivePcNames();
       _pcNamesLoaded = true;
     }
+    empty.innerHTML = _threadsEmptyHtml;
     renderThreadsPanel();
   } catch (e) {
-    showToast(`Failed to load threads: ${e.message}`);
+    document.getElementById('thread-matrix-wrap').style.display = 'none';
+    empty.style.display = 'block';
+    empty.textContent = `Could not load plot threads: ${errorText(e)}`;
   }
 }
 
@@ -1649,24 +1682,11 @@ function buildMatrixHtml(threads, pcNames) {
 
 async function setThreadStatus(id, status) {
   try {
-    const res = await fetch(`${API}/threads/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status }),
-    });
-    const data = await res.json();
-    if (data.markdown) {
-      const threadsPath = `${VAULT_PATH}/03 Story/Plot Threads.md`;
-      await invoke('write_text_file', { path: threadsPath, content: data.markdown });
-      const t = _threads.find(th => th.id === id);
-      if (t) t.status = status;
-      renderThreadsPanel();
-      showToast('Status updated', 'success');
-    } else {
-      showToast(`Failed to update status: ${data.detail || 'Unknown error'}`);
-    }
+    await threadsRequest('PATCH', '/threads/status', { id, status });
+    renderThreadsPanel();
+    showToast('Status updated', 'success');
   } catch (e) {
-    showToast(`Failed to update status: ${e.message}`);
+    showToast(`Failed to update status: ${errorText(e)}`);
   }
 }
 
@@ -1686,6 +1706,9 @@ async function openThreadsScanModal() {
   body.innerHTML = `<div class="threads-modal-loading"><div class="overlay-spinner"></div><div>Loading recaps\u2026</div></div>`;
 
   try {
+    // Stop before spending tokens if the note can't take new threads
+    await threadsRequest('POST', '/threads/parse');
+
     const [playerRecap, dmRecap] = await Promise.all([
       findLatestRecap('Recap - Player'),
       findLatestRecap('Recap - DM - Element Tables'),
@@ -1734,7 +1757,7 @@ async function openThreadsScanModal() {
     modal._proposed     = proposed;
     confirmBtn.disabled = false;
   } catch (e) {
-    body.innerHTML = `<div class="threads-modal-error">Error: ${escapeHtml(e.message)}</div>`;
+    body.innerHTML = `<div class="threads-modal-error">Error: ${escapeHtml(errorText(e))}</div>`;
   }
 }
 
@@ -1755,30 +1778,20 @@ document.getElementById('threads-modal-confirm').addEventListener('click', async
 
   if (checked.length === 0) { showToast('No threads selected.'); return; }
 
-  // Skip duplicates by title (case-insensitive)
-  const existingTitles = new Set(_threads.map(t => t.title?.toLowerCase()));
-  const newThreads     = checked.filter(t => !existingTitles.has(t.title?.toLowerCase()));
-  const merged         = [..._threads, ...newThreads];
-
+  const confirmBtn = document.getElementById('threads-modal-confirm');
+  confirmBtn.disabled = true;
+  confirmBtn.textContent = 'Saving…';
   try {
-    const res = await fetch(`${API}/threads/save`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ threads: merged }),
-    });
-    const data = await res.json();
-    if (data.markdown) {
-      const threadsPath = `${VAULT_PATH}/03 Story/Plot Threads.md`;
-      await invoke('write_text_file', { path: threadsPath, content: data.markdown });
-      _threads            = data.threads || merged;
-      modal.style.display = 'none';
-      renderThreadsPanel();
-      showToast(`Added ${newThreads.length} thread(s)`, 'success');
-    } else {
-      showToast('Failed to save threads.');
-    }
+    const { added } = await threadsRequest('POST', '/threads/save', { new: checked });
+    modal.style.display = 'none';
+    document.getElementById('threads-empty').innerHTML = _threadsEmptyHtml;
+    renderThreadsPanel();
+    showToast(`Added ${added} thread(s)`, 'success');
   } catch (e) {
-    showToast(`Failed to save threads: ${e.message}`);
+    showToast(`Failed to save threads: ${errorText(e)}`);
+  } finally {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = 'Add Selected';
   }
 });
 

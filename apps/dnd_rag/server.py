@@ -823,21 +823,28 @@ async def save_shop_endpoint(req: SaveShopRequest):
 
 
 def _parse_threads_file(content: str) -> list:
-    """Parse YAML frontmatter from a Plot Threads.md file."""
+    """Threads from the note's YAML frontmatter.
+
+    Raises on a note the app didn't write: treating it as "no threads" would let the
+    next save replace it.
+    """
     import yaml
-    if not content.startswith("---"):
+    from fastapi import HTTPException
+    if not content.strip():
         return []
-    end = content.find("\n---", 3)
-    if end < 0:
-        return []
-    front = content[3:end].strip()
+    match = re.match(r"---\r?\n(.*?)\r?\n---(\r?\n|$)", content, re.DOTALL)
     try:
-        data = yaml.safe_load(front)
-        if isinstance(data, dict) and isinstance(data.get("threads"), list):
-            return data["threads"]
-    except Exception:
-        pass
-    return []
+        data = yaml.safe_load(match[1]) if match else None
+    except yaml.YAMLError as exc:
+        raise HTTPException(422, f"Plot Threads.md has invalid frontmatter, so it was left alone: {exc}") from exc
+    threads = data.get("threads") if isinstance(data, dict) else None
+    if not isinstance(threads, list) or not all(isinstance(t, dict) for t in threads):
+        raise HTTPException(
+            422,
+            "Plot Threads.md was not written by this app (its frontmatter has no 'threads' list), "
+            "so it was left alone.",
+        )
+    return threads
 
 
 def _build_threads_markdown(threads: list) -> str:
@@ -872,11 +879,18 @@ def _thread_slug(title: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-class ThreadsSaveRequest(BaseModel):
-    threads: list[dict]
+# The vault is on the Mac, not on the server, so each request carries the note's current text.
 
 
-class ThreadStatusRequest(BaseModel):
+class ThreadsFile(BaseModel):
+    content: str
+
+
+class ThreadsSaveRequest(ThreadsFile):
+    new: list[dict]
+
+
+class ThreadStatusRequest(ThreadsFile):
     id: str
     status: str
 
@@ -886,40 +900,31 @@ class ThreadsExtractRequest(BaseModel):
     dm_recap: str = ""
 
 
-@app.get("/threads")
-async def get_threads():
-    """Read and parse Plot Threads.md from the vault."""
-    from config import OBSIDIAN_VAULT
-    threads_path = Path(OBSIDIAN_VAULT) / "03 Story" / "Plot Threads.md"
-    if not threads_path.exists():
-        return {"threads": []}
-    try:
-        content = threads_path.read_text(encoding="utf-8")
-        return {"threads": _parse_threads_file(content)}
-    except Exception as exc:
-        return {"threads": [], "error": str(exc)}
+@app.post("/threads/parse")
+async def parse_threads(req: ThreadsFile):
+    return {"threads": _parse_threads_file(req.content)}
 
 
 @app.post("/threads/save")
 async def save_threads(req: ThreadsSaveRequest):
-    """Generate Plot Threads.md markdown. Frontend writes the file to vault."""
-    existing_ids: set = set()
-    threads_out = []
-    for t in req.threads:
-        t = dict(t)
-        if not t.get("id"):
-            base = _thread_slug(t.get("title", "untitled"))
-            uid = base
-            counter = 2
-            while uid in existing_ids:
-                uid = f"{base}-{counter}"
-                counter += 1
-            t["id"] = uid
-        existing_ids.add(t.get("id", ""))
-        if "status" not in t:
-            t["status"] = "active"
-        threads_out.append(t)
-    return {"markdown": _build_threads_markdown(threads_out), "threads": threads_out}
+    """Add new threads to the note's existing ones. Frontend writes the returned markdown to the vault."""
+    threads = _parse_threads_file(req.content)
+    before = len(threads)
+    titles = {str(t.get("title", "")).casefold() for t in threads}
+    ids = {t.get("id") for t in threads}
+    for new in req.new:
+        title = str(new.get("title") or "Untitled")
+        if title.casefold() in titles:
+            continue
+        base = uid = _thread_slug(title)
+        counter = 2
+        while uid in ids:
+            uid = f"{base}-{counter}"
+            counter += 1
+        threads.append({**new, "title": title, "id": uid, "status": new.get("status", "active")})
+        titles.add(title.casefold())
+        ids.add(uid)
+    return {"markdown": _build_threads_markdown(threads), "threads": threads, "added": len(threads) - before}
 
 
 @app.patch("/threads/status")
@@ -929,11 +934,7 @@ async def patch_thread_status(req: ThreadStatusRequest):
     valid_statuses = {"active", "dormant", "resolved"}
     if req.status not in valid_statuses:
         raise HTTPException(status_code=400, detail=f"Invalid status: {req.status}")
-    from config import OBSIDIAN_VAULT
-    threads_path = Path(OBSIDIAN_VAULT) / "03 Story" / "Plot Threads.md"
-    threads: list = []
-    if threads_path.exists():
-        threads = _parse_threads_file(threads_path.read_text(encoding="utf-8"))
+    threads = _parse_threads_file(req.content)
     updated = False
     for t in threads:
         if t.get("id") == req.id:
@@ -942,8 +943,7 @@ async def patch_thread_status(req: ThreadStatusRequest):
             break
     if not updated:
         raise HTTPException(status_code=404, detail=f"Thread not found: {req.id}")
-    markdown = _build_threads_markdown(threads)
-    return {"markdown": markdown}
+    return {"markdown": _build_threads_markdown(threads), "threads": threads}
 
 
 @app.post("/threads/extract")
