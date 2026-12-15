@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authFetch } from "@/utils/authFetch";
 import { fetchJson } from '@/utils/fetchJson';
+import BackupTile from "@/components/BackupTile";
 import { auth } from "@/firebase/client";
 import { onAuthStateChanged, User } from "firebase/auth";
 
@@ -179,6 +180,7 @@ export default function AdminPage() {
           {TOOL_TOMES.map((t, i) => (
             <AdminTome key={i} {...t} />
           ))}
+          <BackupTile />
         </div>
       </section>
 
