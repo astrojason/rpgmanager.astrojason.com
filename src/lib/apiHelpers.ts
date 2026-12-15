@@ -75,6 +75,10 @@ export async function withErrorHandling<T>(
   try {
     return await operation();
   } catch (error) {
+    // request.json() on a malformed body is the caller's mistake, not a server fault.
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: `Invalid JSON in request body: ${error.message}` }, { status: 400 });
+    }
     console.error(logLabel, error);
     return NextResponse.json({ error: failureMessage }, { status: 500 });
   }

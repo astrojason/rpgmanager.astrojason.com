@@ -131,4 +131,10 @@ describe('pcs endpoint', () => {
     expect(txCommitOk).toHaveBeenCalled();
     expect(txRollbackOk).not.toHaveBeenCalled();
   });
+
+  it('PATCH rejects a malformed body with 400 rather than throwing', async () => {
+    const { PATCH } = await import('@/app/api/data/pcs/route');
+    const res = await PATCH(new Request('http://test/api/pcs', { method: 'PATCH', body: '{nope' }) as any);
+    expect(res.status).toBe(400);
+  });
 });

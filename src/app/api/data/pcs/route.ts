@@ -107,7 +107,12 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const body = await request.json();
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch (error) {
+    return NextResponse.json({ error: `Invalid JSON in request body: ${error instanceof Error ? error.message : String(error)}` }, { status: 400 });
+  }
 
   // Notes-only update: any authenticated user
   if (!Array.isArray(body)) {
@@ -137,7 +142,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const db = getDb();
-    const pcsArray = body;
+    const pcsArray = body as Record<string, any>[];
     const tx = await db.transaction('write');
     try {
       for (const pc of pcsArray) {
