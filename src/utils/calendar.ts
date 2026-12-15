@@ -10,7 +10,7 @@ export function dayStart(d: number | number[]): number {
   return Array.isArray(d) ? d[0] : d;
 }
 
-export function dayEnd(d: number | number[]): number {
+function dayEnd(d: number | number[]): number {
   return Array.isArray(d) ? d[d.length - 1] : d;
 }
 
