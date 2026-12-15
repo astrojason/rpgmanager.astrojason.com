@@ -1,19 +1,24 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import ErrorBlock, { toErrorMessage } from '@/components/ErrorBlock';
+import { fetchJson } from '@/utils/fetchJson';
 
 type ChangelogData = {
   version: string;
   entries: { hash: string; message: string; date: string }[];
+  error?: string;
 };
 
 export default function ChangelogPage() {
   const [data, setData] = useState<ChangelogData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/changelog').then(r => r.json()).then(setData);
+    fetchJson<ChangelogData>('/api/changelog').then(setData).catch(e => setLoadError(toErrorMessage(e)));
   }, []);
 
+  if (loadError) return <div className="p-8 max-w-180"><ErrorBlock error={loadError} /></div>;
   if (!data) return <div className="grim-mono p-8 text-grim-ink-4">Loading...</div>;
 
   return (
@@ -32,6 +37,7 @@ export default function ChangelogPage() {
           v{data.version}
         </span>
       </div>
+      {data.error && <ErrorBlock error={data.error} />}
       <ul className="list-none p-0 m-0">
         {data.entries.map(e => (
           <li
