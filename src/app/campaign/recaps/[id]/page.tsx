@@ -14,6 +14,7 @@ import { useIsAdmin } from "@/utils/adminCheck";
 import { authFetch } from "@/utils/authFetch";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import Link from "next/link";
+import { adjacentRecaps } from "@/utils/recapNav";
 import { sessionNumberFor } from "@/utils/sessionNumber";
 
 interface EntityItem { id: string; name: string; }
@@ -95,6 +96,10 @@ export default function RecapDetailPage() {
     if (!recap) return null;
     return sessionNumberFor(recap, allRecaps);
   }, [allRecaps, recap]);
+  const { prev: prevRecap, next: nextRecap } = useMemo(
+    () => (recap?.id ? adjacentRecaps(allRecaps, recap.id) : { prev: null, next: null }),
+    [allRecaps, recap]
+  );
   const allNPCData = rawNpcs;
   const availableNPCs = useMemo(() => rawNpcs.map(n => ({ id: String(n.id), name: n.name || n.display_name || String(n.id), hidden: n.hidden, nameHidden: n.nameHidden })), [rawNpcs]);
   const availableLocations = useMemo(() => {
@@ -333,6 +338,23 @@ export default function RecapDetailPage() {
             linkEntities={linkEntities}
           />
         </div>
+
+        {(prevRecap || nextRecap) && !editing && (
+          <nav aria-label="Session navigation" className="flex justify-between gap-4 mt-8 pt-4 border-t border-grim-line">
+            {prevRecap ? (
+              <Link href={`/campaign/recaps/${prevRecap.id}`} className="no-underline text-inherit min-w-0">
+                <div className="grim-label">← Previous session</div>
+                <div className="font-head text-lg text-grim-gold-2 tracking-wide truncate">{prevRecap.title}</div>
+              </Link>
+            ) : <span />}
+            {nextRecap ? (
+              <Link href={`/campaign/recaps/${nextRecap.id}`} className="no-underline text-inherit text-right min-w-0">
+                <div className="grim-label">Next session →</div>
+                <div className="font-head text-lg text-grim-gold-2 tracking-wide truncate">{nextRecap.title}</div>
+              </Link>
+            ) : <span />}
+          </nav>
+        )}
       </article>
     </div>
   );
