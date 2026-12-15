@@ -12,6 +12,8 @@ import {
 } from "@/utils/nextSession";
 import { authFetch } from "@/utils/authFetch";
 import { fetchJson } from '@/utils/fetchJson';
+import { buildSessionIcs } from "@/utils/ics";
+import { downloadTextFile } from "@/utils/download";
 import FormDialog from "@/components/FormDialog";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
@@ -294,6 +296,20 @@ export default function NextSessionPage() {
                 <>The next session date is yet to be proclaimed. Watch the skies, adventurer.</>
               )}
             </p>
+
+            {!sessionData.isSkipped && displayDate && (
+              <button
+                type="button"
+                className="grim-btn is-ghost mt-4"
+                onClick={() => downloadTextFile(
+                  `session-${displayDate.toISOString().slice(0, 10)}.ics`,
+                  buildSessionIcs({ start: displayDate, title: "Azorian's Bounty — session", location: sessionData.location, agenda: sessionData.agenda }),
+                  "text/calendar;charset=utf-8"
+                )}
+              >
+                📅 Add to calendar
+              </button>
+            )}
 
             <div className="flex gap-7.5 mt-6 pt-4 flex-wrap" style={{ borderTop: "1px dashed oklch(0.55 0.08 50 / 0.5)" }}>
               <div>
