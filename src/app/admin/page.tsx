@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import { auth } from "@/firebase/client";
 import { onAuthStateChanged, User } from "firebase/auth";
 
@@ -89,11 +90,11 @@ export default function AdminPage() {
     return () => unsubscribe();
   }, []);
 
-  const { data: npcsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/npcs'], queryFn: () => authFetch('/api/data/npcs').then(r => r.ok ? r.json() : []) });
-  const { data: questsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/quests'], queryFn: () => authFetch('/api/data/quests').then(r => r.ok ? r.json() : []) });
-  const { data: locationsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/locations'], queryFn: () => authFetch('/api/data/locations').then(r => r.ok ? r.json() : []) });
-  const { data: factionsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/factions'], queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []) });
-  const { data: pcsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/pcs'], queryFn: () => authFetch('/api/data/pcs').then(r => r.ok ? r.json() : []) });
+  const { data: npcsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/npcs'], queryFn: () => fetchJson('/api/data/npcs') });
+  const { data: questsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/quests'], queryFn: () => fetchJson('/api/data/quests') });
+  const { data: locationsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/locations'], queryFn: () => fetchJson('/api/data/locations') });
+  const { data: factionsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/factions'], queryFn: () => fetchJson('/api/data/factions') });
+  const { data: pcsData = [] } = useQuery<unknown[]>({ queryKey: ['/api/data/pcs'], queryFn: () => fetchJson('/api/data/pcs') });
 
   const counts: Counts = {
     npcs: npcsData.length,

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { PC } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 
 interface UserData {
   uid: string;
@@ -46,7 +47,7 @@ export default function UserManagementPage() {
   const queryClient = useQueryClient();
   const { data: pcs = [] } = useQuery<PC[]>({
     queryKey: ['/api/data/pcs'],
-    queryFn: () => authFetch('/api/data/pcs').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/pcs'),
   });
   const [error, setError] = useState<string>("");
   const [success, setSuccess] = useState<string>("");

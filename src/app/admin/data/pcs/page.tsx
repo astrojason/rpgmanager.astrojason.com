@@ -8,6 +8,7 @@ import MarkdownEditor from "@/components/MarkdownEditor";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { PC, Faction } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import ErrorBlock from "@/components/ErrorBlock";
 import SuccessBlock from "@/components/SuccessBlock";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -63,7 +64,7 @@ export default function PCsManagementPage() {
 
   const { data: factions = [] } = useQuery<Faction[]>({
     queryKey: ['/api/data/factions'],
-    queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/factions'),
   });
 
   // Firebase Functions can't go in useQuery — load users via effect

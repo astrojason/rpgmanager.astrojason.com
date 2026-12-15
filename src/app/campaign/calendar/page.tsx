@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarData, CalendarEvent } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
@@ -38,7 +39,7 @@ export default function CalendarPage() {
 
   const { data: calendarData = null, isPending: loading } = useQuery<CalendarData | null>({
     queryKey: ['/api/data/calendar'],
-    queryFn: () => authFetch('/api/data/calendar').then(r => r.ok ? r.json() : null),
+    queryFn: () => fetchJson('/api/data/calendar'),
   });
 
   useEffect(() => {

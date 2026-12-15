@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { NPC, Location, Faction, Item, Deity, CalendarWeekday, CalendarMonth, CalendarData } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 
 const FILTERS = [
   { id: "all",       label: "All Tongues" },
@@ -49,27 +50,27 @@ export default function PronunciationsPage() {
 
   const { data: npcData = [], isPending: loading } = useQuery<NPC[]>({
     queryKey: ['/api/data/npcs'],
-    queryFn: () => authFetch('/api/data/npcs').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/npcs'),
   });
   const { data: locationData = [] } = useQuery<Location[]>({
     queryKey: ['/api/data/locations'],
-    queryFn: () => authFetch('/api/data/locations').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/locations'),
   });
   const { data: factionData = [] } = useQuery<Faction[]>({
     queryKey: ['/api/data/factions'],
-    queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/factions'),
   });
   const { data: itemData = [] } = useQuery<Item[]>({
     queryKey: ['/api/data/items'],
-    queryFn: () => authFetch('/api/data/items').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/items'),
   });
   const { data: deityData = [] } = useQuery<Deity[]>({
     queryKey: ['/api/data/deities'],
-    queryFn: () => authFetch('/api/data/deities').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/deities'),
   });
   const { data: calendarData = null } = useQuery<CalendarData | null>({
     queryKey: ['/api/data/calendar'],
-    queryFn: () => authFetch('/api/data/calendar').then(r => r.ok ? r.json() : null),
+    queryFn: () => fetchJson('/api/data/calendar'),
   });
 
   if (loading) {

@@ -11,6 +11,7 @@ import {
   parseSessionDate,
 } from "@/utils/nextSession";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
 import { CalendarData, SessionRecap } from "@/types/interfaces";
@@ -77,18 +78,12 @@ export default function NextSessionPage() {
 
   const { data: calendarData = null } = useQuery<CalendarData | null>({
     queryKey: ['/api/data/calendar'],
-    queryFn: async () => {
-      const r = await authFetch("/api/data/calendar");
-      return r.ok ? r.json() : null;
-    },
+    queryFn: () => fetchJson('/api/data/calendar'),
   });
 
   const { data: recaps = [] } = useQuery<SessionRecap[]>({
     queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => {
-      const r = await authFetch("/api/data/session-recaps");
-      return r.ok ? r.json() : [];
-    },
+    queryFn: () => fetchJson('/api/data/session-recaps'),
   });
 
   const currentGameDate = useMemo(() => {

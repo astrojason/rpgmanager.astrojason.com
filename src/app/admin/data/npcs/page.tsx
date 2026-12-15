@@ -8,6 +8,7 @@ import MarkdownEditor from "@/components/MarkdownEditor";
 import { renderMarkdownWithLinks } from "@/utils/markdown";
 import { NPC, Faction, PC } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import ErrorBlock from "@/components/ErrorBlock";
 import SuccessBlock from "@/components/SuccessBlock";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -73,7 +74,7 @@ export default function NPCsManagementPage() {
 
   const { data: factions = [] } = useQuery<Faction[]>({
     queryKey: ['/api/data/factions'],
-    queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/factions'),
   });
   const { data: pcs = [] } = useQuery<PC[]>({
     queryKey: ['/api/data/pcs'],

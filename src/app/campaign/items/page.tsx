@@ -10,6 +10,7 @@ import MarkdownEditor from "@/components/MarkdownEditor";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
 
@@ -49,7 +50,7 @@ export default function ItemsPage() {
 
   const { data: items = [], isPending: loading } = useQuery<Item[]>({
     queryKey: ['/api/data/items'],
-    queryFn: () => authFetch('/api/data/items').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/items'),
   });
 
   const visibleItems = items.filter(it => isAdmin || !it.hidden);

@@ -13,6 +13,7 @@ import UserNotesEditor from "@/components/UserNotesEditor";
 import { renderMarkdown } from "@/utils/markdown";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import { safeImageSrc, sanitizeOptionalText } from "@/utils/sanitize";
 import { statusChipClass } from "@/utils/chipClass";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
@@ -42,11 +43,11 @@ export default function NPCsPage() {
   });
   const { data: factionData = [] } = useQuery<Faction[]>({
     queryKey: ['/api/data/factions'],
-    queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/factions'),
   });
   const { data: pcData = [] } = useQuery<PC[]>({
     queryKey: ['/api/data/pcs'],
-    queryFn: () => authFetch('/api/data/pcs').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/pcs'),
   });
 
   const visibleNPCs = npcData.filter((npc: NPC) => !npc.hidden || isDM || isAdmin);

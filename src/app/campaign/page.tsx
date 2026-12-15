@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { auth } from "@/firebase/client";
 import { onAuthStateChanged } from "firebase/auth";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import { CalendarData, NPC, Quest, SessionRecap, UserNote } from "@/types/interfaces";
 import { safeImageSrc } from "@/utils/sanitize";
 import Image from "next/image";
@@ -158,10 +159,7 @@ export default function CampaignHome() {
 
   const { data: chapterData = null } = useQuery<ChapterData | null>({
     queryKey: ['/api/data/campaign-chapter'],
-    queryFn: async () => {
-      const r = await authFetch('/api/data/campaign-chapter');
-      return r.ok ? r.json() : null;
-    },
+    queryFn: () => fetchJson('/api/data/campaign-chapter'),
   });
 
   const handleEditChapter = async () => {
@@ -212,10 +210,7 @@ export default function CampaignHome() {
 
   const { data: calendarData = null } = useQuery<CalendarData | null>({
     queryKey: ['/api/data/calendar'],
-    queryFn: async () => {
-      const r = await authFetch('/api/data/calendar');
-      return r.ok ? r.json() : null;
-    },
+    queryFn: () => fetchJson('/api/data/calendar'),
   });
 
   useEffect(() => {

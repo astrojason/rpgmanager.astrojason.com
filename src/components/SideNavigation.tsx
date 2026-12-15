@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin } from '@/utils/adminCheck';
 import SignOutButton from "@/components/SignOutButton";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import { CalendarData } from "@/types/interfaces";
 import pkg from "../../package.json";
 
@@ -77,7 +78,7 @@ export default function SideNavigation() {
 
   const { data: calendarData } = useQuery<CalendarData | null>({
     queryKey: ['/api/data/calendar'],
-    queryFn: () => authFetch('/api/data/calendar').then(r => r.ok ? r.json() : null),
+    queryFn: () => fetchJson('/api/data/calendar'),
   });
 
   const calCurrent = calendarData?.current;

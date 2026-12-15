@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import SideNavigation from "@/components/SideNavigation";
+import QueryErrorBanner from "@/components/QueryErrorBanner";
 import { ImpersonationContext } from "@/lib/ImpersonationContext";
 import ViewAsPlayerControl from "@/components/ViewAsPlayerControl";
 import { useViewAsPlayer } from "@/lib/viewAs";
@@ -45,6 +46,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     <QueryClientProvider client={queryClient}>
       <ImpersonationContext.Provider value={contextValue}>
         <ImpersonationToolbarWrapper />
+        <QueryErrorBanner />
         <ViewAsPlayerControl />
         <div key={effectiveKey} className="grim-screen">
           <SideNavigation />

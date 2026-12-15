@@ -7,6 +7,7 @@ import { usePageTracking } from "@/utils/referrerTracking";
 import Image from "next/image";
 import { PC, Faction } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import { safeImageSrc } from "@/utils/sanitize";
 import { statusChipClass } from "@/utils/chipClass";
 
@@ -19,11 +20,11 @@ export default function PCsPage() {
 
   const { data: pcsData = [], isPending: loading } = useQuery<PC[]>({
     queryKey: ['/api/data/pcs'],
-    queryFn: () => authFetch('/api/data/pcs').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/pcs'),
   });
   const { data: factionData = [] } = useQuery<Faction[]>({
     queryKey: ['/api/data/factions'],
-    queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/factions'),
   });
 
   const getFactionName = (factionId: string) => {

@@ -12,6 +12,7 @@ import EntityTagPicker from '@/components/EntityTagPicker';
 import { Quest, UserNote } from '@/types/interfaces';
 import { normalizeQuestNotes, isLegacyNote, formatNoteTimestamp } from '@/utils/questUtils';
 import { authFetch } from "@/utils/authFetch";
+import { fetchJson } from '@/utils/fetchJson';
 import ErrorBlock from "@/components/ErrorBlock";
 import SuccessBlock from "@/components/SuccessBlock";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -75,7 +76,7 @@ export default function QuestsManagementPage() {
   });
   const { data: rawFactions = [] } = useQuery<{ id: string; name: string }[]>({
     queryKey: ['/api/data/factions'],
-    queryFn: () => authFetch('/api/data/factions').then(r => r.ok ? r.json() : []),
+    queryFn: () => fetchJson('/api/data/factions'),
   });
   const { data: rawDeities = [] } = useQuery<{ id: string; name: string }[]>({
     queryKey: ['/api/data/deities'],
