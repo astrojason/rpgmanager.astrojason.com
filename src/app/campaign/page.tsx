@@ -21,6 +21,7 @@ import { getRecentlyTaggedNpcs } from "@/utils/entityTags";
 import { statusChipClass } from "@/utils/chipClass";
 import { dayStart, getCategoryColor, ordinalDate, yearLabel } from "@/utils/calendar";
 import { assertOk } from "@/utils/httpError";
+import FormDialog from "@/components/FormDialog";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { useIsDM } from "@/utils/role";
@@ -162,17 +163,14 @@ export default function CampaignHome() {
     queryFn: () => fetchJson('/api/data/campaign-chapter'),
   });
 
-  const handleEditChapter = async () => {
-    const title = prompt("Edit chapter title:", chapterData?.title ?? "");
-    if (title === null) return;
-    const arc = prompt("Edit arc name (e.g. \"stormharbor arc\") — the session number is calculated automatically:", chapterData?.arc ?? "");
-    if (arc === null) return;
-    const updated: ChapterData = { title, arc, lastUpdated: new Date().toISOString().split("T")[0] };
-    try {
-      const r = await authFetch("/api/data/campaign-chapter", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
-      await assertOk(r, "Save chapter");
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/campaign-chapter'] });
-    } catch (e) { setChapterError(toErrorMessage(e)); }
+  const [editingChapter, setEditingChapter] = useState(false);
+
+  const saveChapter = async (values: Record<string, string>) => {
+    const updated: ChapterData = { title: values.title, arc: values.arc, lastUpdated: new Date().toISOString().split("T")[0] };
+    const r = await authFetch("/api/data/campaign-chapter", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
+    await assertOk(r, "Save chapter");
+    await queryClient.invalidateQueries({ queryKey: ['/api/data/campaign-chapter'] });
+    setEditingChapter(false);
   };
 
   const { data: sessionData = null, error: sessionError } = useQuery<NextSessionData | null>({
@@ -293,6 +291,18 @@ export default function CampaignHome() {
 
   return (
     <div className="pt-9 px-14 pb-20 overflow-y-auto h-full">
+      {editingChapter && (
+        <FormDialog
+          title="Edit chapter"
+          fields={[
+            { name: "title", label: "Chapter title" },
+            { name: "arc", label: "Arc name", placeholder: "e.g. stormharbor arc — the session number is calculated automatically" },
+          ]}
+          initialValues={{ title: chapterData?.title ?? "", arc: chapterData?.arc ?? "" }}
+          onSubmit={saveChapter}
+          onCancel={() => setEditingChapter(false)}
+        />
+      )}
       {queryError && <ErrorBlock error={queryError.message} />}
 
       {/* Masthead */}
@@ -306,7 +316,7 @@ export default function CampaignHome() {
           <div className="flex items-center justify-end gap-2 mb-1">
             <div className="grim-label">Chapter</div>
             {isDM && (
-              <button className="grim-btn is-ghost py-0.5 px-1.5 text-xs" onClick={handleEditChapter} title="Edit chapter">✎</button>
+              <button className="grim-btn is-ghost py-0.5 px-1.5 text-xs" onClick={() => setEditingChapter(true)} title="Edit chapter">✎</button>
             )}
           </div>
           <div className="font-display text-4xl text-grim-gold leading-none">

@@ -21,17 +21,16 @@ function renderWithClient(ui: React.ReactElement) {
 
 describe('NextSessionCard', () => {
   const originalFetch = global.fetch;
-  const originalPrompt = global.prompt;
 
   beforeEach(() => {
     useIsAdminMock.mockReturnValue(false);
     global.fetch = vi.fn();
-    global.prompt = vi.fn();
+    
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
-    global.prompt = originalPrompt;
+    
   });
 
   it('shows unavailable state when fetch fails', async () => {
@@ -56,13 +55,14 @@ describe('NextSessionCard', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ ...sessionBase, isSkipped: false }) }) // initial GET
       .mockResolvedValueOnce({ ok: true }) // PUT
       .mockResolvedValueOnce({ ok: true, json: async () => ({ ...sessionBase, isSkipped: true, skipReason: 'busy' }) }); // refetch GET
-    (global.prompt as any).mockReturnValue('busy');
 
     renderWithClient(<NextSessionCard />);
 
     await waitFor(() => expect(screen.getByText(/Next Session/)).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /Skip/ }));
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'busy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip session' }));
 
     await waitFor(() => expect(screen.getByText(/Session Skipped/)).toBeInTheDocument());
     expect(global.fetch).toHaveBeenCalledWith('/api/data/next-session', expect.objectContaining({ method: 'PUT' }));
@@ -93,9 +93,8 @@ describe('NextSessionCard', () => {
 
 describe('NextSessionCard error surfacing', () => {
   const originalFetch = global.fetch;
-  const originalPrompt = global.prompt;
-  beforeEach(() => { useIsAdminMock.mockReturnValue(true); global.fetch = vi.fn(); global.prompt = vi.fn(); });
-  afterEach(() => { global.fetch = originalFetch; global.prompt = originalPrompt; });
+  beforeEach(() => { useIsAdminMock.mockReturnValue(true); global.fetch = vi.fn();  });
+  afterEach(() => { global.fetch = originalFetch;  });
 
   it('shows the load failure detail in a copyable error block', async () => {
     (global.fetch as any).mockResolvedValueOnce({ ok: false, status: 500 });
@@ -108,10 +107,10 @@ describe('NextSessionCard error surfacing', () => {
     (global.fetch as any)
       .mockResolvedValueOnce({ ok: true, json: async () => ({ date: '2035-01-01', agenda: 'x', reminders: [], currentGameDate: 'Day 1', isSkipped: false }) })
       .mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Server Error', text: async () => 'write denied' });
-    (global.prompt as any).mockReturnValue('busy');
     renderWithClient(<NextSessionCard />);
     await waitFor(() => expect(screen.getByText(/Next Session/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Skip/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip session' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('write denied');
   });

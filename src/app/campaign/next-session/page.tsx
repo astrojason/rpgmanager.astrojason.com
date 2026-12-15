@@ -12,6 +12,7 @@ import {
 } from "@/utils/nextSession";
 import { authFetch } from "@/utils/authFetch";
 import { fetchJson } from '@/utils/fetchJson';
+import FormDialog from "@/components/FormDialog";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
 import { CalendarData, SessionRecap } from "@/types/interfaces";
@@ -147,32 +148,24 @@ export default function NextSessionPage() {
     return "days hence";
   }, [daysUntil, sessionData?.isSkipped]);
 
-  const handleEditSession = async () => {
-    if (!sessionData) return;
-    const location = prompt("Edit session location:", sessionData.location || "");
-    if (location === null) return;
-    const agenda = prompt("Edit session agenda:", sessionData.agenda || "");
-    if (agenda === null) return;
-    const notes = prompt("Edit session notes:", sessionData.notes || "");
-    if (notes === null) return;
-    const updated = { ...sessionData, location, agenda, notes, lastUpdated: new Date().toISOString().split("T")[0] };
-    try {
-      const r = await authFetch("/api/data/next-session", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
-      await assertOk(r, "Update next session");
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/next-session'] });
-    } catch (e) { setError(toErrorMessage(e)); }
+  const [dialog, setDialog] = useState<"edit" | "skip" | null>(null);
+
+  const putSession = async (updated: NextSessionData) => {
+    const r = await authFetch("/api/data/next-session", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
+    await assertOk(r, "Update next session");
+    await queryClient.invalidateQueries({ queryKey: ['/api/data/next-session'] });
   };
 
-  const handleSkip = async () => {
+  const saveEdit = async (v: Record<string, string>) => {
     if (!sessionData) return;
-    const reason = prompt("Reason for skipping (optional):", sessionData.skipReason || "");
-    if (reason === null) return;
-    const updated = { ...sessionData, isSkipped: true, skipReason: reason, lastUpdated: new Date().toISOString().split("T")[0] };
-    try {
-      const r = await authFetch("/api/data/next-session", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
-      await assertOk(r, "Update next session");
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/next-session'] });
-    } catch (e) { setError(toErrorMessage(e)); }
+    await putSession({ ...sessionData, location: v.location, agenda: v.agenda, notes: v.notes, lastUpdated: new Date().toISOString().split("T")[0] });
+    setDialog(null);
+  };
+
+  const saveSkip = async (v: Record<string, string>) => {
+    if (!sessionData) return;
+    await putSession({ ...sessionData, isSkipped: true, skipReason: v.reason, lastUpdated: new Date().toISOString().split("T")[0] });
+    setDialog(null);
   };
 
   const handleUnskip = async () => {
@@ -221,6 +214,29 @@ export default function NextSessionPage() {
 
   return (
     <div className="pt-9 px-14 pb-20 h-full overflow-y-auto">
+      {dialog === "edit" && (
+        <FormDialog
+          title="Edit session"
+          fields={[
+            { name: "location", label: "Location" },
+            { name: "agenda", label: "Agenda", multiline: true },
+            { name: "notes", label: "Notes", multiline: true },
+          ]}
+          initialValues={{ location: sessionData.location ?? "", agenda: sessionData.agenda ?? "", notes: sessionData.notes ?? "" }}
+          onSubmit={saveEdit}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog === "skip" && (
+        <FormDialog
+          title="Skip this session"
+          fields={[{ name: "reason", label: "Reason (optional)" }]}
+          initialValues={{ reason: sessionData.skipReason ?? "" }}
+          submitLabel="Skip session"
+          onSubmit={saveSkip}
+          onCancel={() => setDialog(null)}
+        />
+      )}
       {error && <ErrorBlock error={error} onDismiss={() => setError(null)} />}
 
       {/* Masthead */}
@@ -232,10 +248,10 @@ export default function NextSessionPage() {
         </div>
         {isAdmin && (
           <div className="grim-row gap-2 pb-1.5">
-            <button className="grim-btn is-ghost" onClick={handleEditSession}>✎ Edit Session</button>
+            <button className="grim-btn is-ghost" onClick={() => setDialog("edit")}>✎ Edit Session</button>
             {sessionData.isSkipped
               ? <button className="grim-btn is-ghost" onClick={handleUnskip}>▶ Un-skip</button>
-              : <button className="grim-btn is-ghost" onClick={handleSkip}>❚❚ Skip</button>
+              : <button className="grim-btn is-ghost" onClick={() => setDialog("skip")}>❚❚ Skip</button>
             }
             <button className="grim-btn is-ghost" onClick={handleAdvance}>→ Advance Week</button>
           </div>

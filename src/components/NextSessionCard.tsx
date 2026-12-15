@@ -11,6 +11,7 @@ import {
 } from "@/utils/nextSession";
 import { authFetch } from "@/utils/authFetch";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
+import FormDialog from "@/components/FormDialog";
 import { assertOk } from "@/utils/httpError";
 
 interface NextSessionData {
@@ -40,27 +41,31 @@ export default function NextSessionCard() {
     },
   });
 
+  const putSession = async (updatedData: NextSessionData) => {
+    const response = await authFetch('/api/data/next-session', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatedData),
+    });
+    await assertOk(response, 'Update next session');
+    await queryClient.invalidateQueries({ queryKey: ['/api/data/next-session'] });
+  };
+
   const saveSession = async (updatedData: NextSessionData) => {
     setActionError(null);
     try {
-      const response = await authFetch('/api/data/next-session', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedData),
-      });
-      await assertOk(response, 'Update next session');
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/next-session'] });
+      await putSession(updatedData);
     } catch (e) {
       setActionError(toErrorMessage(e));
     }
   };
 
-  const handleSkipSession = async () => {
+  const [skipping, setSkipping] = useState(false);
+
+  const submitSkip = async (values: Record<string, string>) => {
     if (!sessionData) return;
-    const reason = prompt('Reason for skipping this session (optional):');
-    if (reason === null) return;
-    const updatedData = { ...sessionData, isSkipped: true, skipReason: reason, lastUpdated: new Date().toISOString().split('T')[0] };
-    await saveSession(updatedData);
+    await putSession({ ...sessionData, isSkipped: true, skipReason: values.reason, lastUpdated: new Date().toISOString().split('T')[0] });
+    setSkipping(false);
   };
 
   const handleResumeSession = async () => {
@@ -158,6 +163,15 @@ export default function NextSessionCard() {
   return (
     <div className="bg-gradient-to-r from-slate-50 to-stone-50 dark:from-slate-900/20 dark:to-stone-900/20 border border-slate-200 dark:border-slate-700 rounded-lg p-6 shadow-lg">
       {actionError && <ErrorBlock error={actionError} onDismiss={() => setActionError(null)} />}
+      {skipping && (
+        <FormDialog
+          title="Skip this session"
+          fields={[{ name: "reason", label: "Reason (optional)" }]}
+          submitLabel="Skip session"
+          onSubmit={submitSkip}
+          onCancel={() => setSkipping(false)}
+        />
+      )}
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
           Next Session
@@ -169,7 +183,7 @@ export default function NextSessionCard() {
           {isAdmin && (
             <button 
               className="text-xs px-3 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-full transition-colors"
-              onClick={handleSkipSession}
+              onClick={() => setSkipping(true)}
             >
               ⏸️ Skip
             </button>
