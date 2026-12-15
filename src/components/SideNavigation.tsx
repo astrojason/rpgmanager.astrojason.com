@@ -9,6 +9,7 @@ import SignOutButton from "@/components/SignOutButton";
 import { authFetch } from "@/utils/authFetch";
 import { fetchJson } from '@/utils/fetchJson';
 import { CalendarData } from "@/types/interfaces";
+import { OPEN_GLOBAL_SEARCH_EVENT } from "@/components/GlobalSearch";
 import pkg from "../../package.json";
 
 const NAV_ITEMS = [
@@ -45,6 +46,7 @@ function NavIcon({ name }: { name: string }) {
     case "star":    return <svg {...common}><path d="M8 2l1.8 3.8 4.2.6-3 3 .7 4.2L8 11.6 4.3 13.6 5 9.4 2 6.4l4.2-.6L8 2z"/></svg>;
     case "feather": return <svg {...common}><path d="M13 3c-2 0-9 3-9 9v1h1c6 0 9-7 9-9l-2 2M4 13l4-4"/></svg>;
     case "tongue":  return <svg {...common}><path d="M3 4h10M3 8h7M3 12h10"/></svg>;
+    case "search":  return <svg {...common}><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>;
     case "cog":     return <svg {...common}><circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M3 13l1.5-1.5M11.5 4.5L13 3"/></svg>;
     case "chevron-left": return <svg {...common}><path d="M10 12L6 8l4-4"/></svg>;
     case "chevron-right": return <svg {...common}><path d="M6 12l4-4-4-4"/></svg>;
@@ -114,6 +116,17 @@ export default function SideNavigation() {
       </div>
 
       <nav className="grim-nav">
+        <button
+          type="button"
+          className="grim-nav-item w-full text-left"
+          onClick={() => window.dispatchEvent(new Event(OPEN_GLOBAL_SEARCH_EVENT))}
+          title="Search everything (Ctrl/⌘ + K)"
+        >
+          <span className="grim-nav-ico"><NavIcon name="search"/></span>
+          <span className="grim-nav-body">
+            <div>Search <span className="grim-mono text-xs text-grim-ink-4">⌘K</span></div>
+          </span>
+        </button>
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.id}
