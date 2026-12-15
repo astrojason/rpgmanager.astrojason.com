@@ -10,6 +10,7 @@ import errno
 from config import *
 import pickle
 import httpx
+from prune import remove_missing
 
 _TRACKER_URL = "https://token-tracker-roan.vercel.app/api/tokens"
 
@@ -193,9 +194,9 @@ def load_documents_with_retry(attempts=5, delays=(2, 5, 15, 30, 60)):
                     file=sys.stderr,
                 )
                 time.sleep(delay)
-    return documents
+    return documents, all_files
 
-documents = load_documents_with_retry()
+documents, vault_files = load_documents_with_retry()
 print(f"Loaded {len(documents)} documents")
 
 def get_category(file_path: str) -> str:
@@ -264,6 +265,8 @@ if rebuild:
     )
     print("Index created and saved")
 else:
+    removed_notes, removed_chunks = remove_missing(chroma_collection, vault_files)
+    print(f"Removed {removed_chunks} chunks of {removed_notes} notes no longer in the vault")
     print("Checking for new documents...")
     existing = chroma_collection.get(include=['metadatas'])
     indexed_paths = {m.get('file_path', '') for m in existing['metadatas']} if existing.get('metadatas') else set()
