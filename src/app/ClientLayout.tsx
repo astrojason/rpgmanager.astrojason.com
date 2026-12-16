@@ -9,17 +9,18 @@ import GlobalSearch from "@/components/GlobalSearch";
 import { ImpersonationContext } from "@/lib/ImpersonationContext";
 import ViewAsPlayerControl from "@/components/ViewAsPlayerControl";
 import { useViewAsPlayer } from "@/lib/viewAs";
+import { useStoredString } from "@/hooks/useStoredString";
 
 const ImpersonationToolbarWrapper = dynamic(() => import("@/components/ImpersonationToolbarWrapper"), { ssr: false });
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const [impersonatedUserId, setImpersonatedUserId] = useState<string | undefined>(undefined);
+  // null until changed here; until then it is whatever this tab saved.
+  const [chosenUserId, setImpersonatedUserId] = useState<string | undefined | null>(null);
+  const stored = useStoredString("sessionStorage", "impersonatedUserId");
+  if (stored.error) throw new Error(`Could not restore impersonation: ${stored.error}`);
+  const impersonatedUserId = chosenUserId === null ? stored.value || undefined : chosenUserId;
   const [realUserId, setRealUserId] = useState<string | undefined>(undefined);
   const viewAsPlayer = useViewAsPlayer();
-  useEffect(() => {
-    const stored = typeof window !== 'undefined' ? sessionStorage.getItem("impersonatedUserId") : undefined;
-    if (stored) setImpersonatedUserId(stored);
-  }, []);
   useEffect(() => {
     if (typeof window === 'undefined') return;
     import("@/firebase/client").then(({ auth }) => {

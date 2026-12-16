@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useStoredString } from "@/hooks/useStoredString";
 import type { NPC } from "@/types/interfaces";
 import type { useNpcCrud } from "./useNpcCrud";
 
@@ -16,23 +17,33 @@ function nextUnreviewed(npcs: NPC[], done: Set<string>, afterId: string | null):
   return ordered.find((n) => !done.has(n.id)) ?? null;
 }
 
+function parseDone(stored: string | null): { done: Set<string>; error: string | null } {
+  try {
+    return { done: new Set(stored ? JSON.parse(stored) : []), error: null };
+  } catch (e) {
+    return { done: new Set(), error: message(e, "unreadable value") };
+  }
+}
+
 /** "Review" mode: edit NPCs one at a time, with progress kept in localStorage. */
 export function useNpcReview(crud: ReturnType<typeof useNpcCrud>) {
   const [active, setActive] = useState(false);
-  const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
-  const [cursorId, setCursorId] = useState<string | null>(null);
+  const storedDone = useStoredString("localStorage", DONE_KEY);
+  const storedCursor = useStoredString("localStorage", CURSOR_KEY);
+  // What this visit has changed; until then progress is whatever was saved.
+  const [changed, setChanged] = useState<{ done?: Set<string>; cursor?: string | null }>({});
   const { setError, setSuccess } = crud;
 
+  const restored = useMemo(() => parseDone(storedDone.value), [storedDone.value]);
+  const doneIds = changed.done ?? restored.done;
+  const cursorId = changed.cursor !== undefined ? changed.cursor : storedCursor.value;
+  const setDoneIds = (done: Set<string>) => setChanged((c) => ({ ...c, done }));
+  const setCursorId = (cursor: string | null) => setChanged((c) => ({ ...c, cursor }));
+
+  const restoreError = storedDone.error ?? storedCursor.error ?? restored.error;
   useEffect(() => {
-    try {
-      const done = localStorage.getItem(DONE_KEY);
-      const cursor = localStorage.getItem(CURSOR_KEY);
-      if (done) setDoneIds(new Set(JSON.parse(done)));
-      if (cursor) setCursorId(cursor);
-    } catch (e) {
-      setError(message(e, "Could not restore review progress from localStorage"));
-    }
-  }, [setError]);
+    if (restoreError) setError(`Could not restore review progress from localStorage: ${restoreError}`);
+  }, [restoreError, setError]);
 
   const persist = (done: Set<string>, cursor: string | null) => {
     try {
