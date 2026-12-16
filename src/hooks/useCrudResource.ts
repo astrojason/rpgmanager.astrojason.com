@@ -33,6 +33,18 @@ export interface UseCrudResourceConfig<T> {
   successTimeoutMs?: number;
 }
 
+/** Throws the server's own message for a failed reply, or `fallback` when it sent none. */
+async function assertReply(res: Response, fallback: string): Promise<void> {
+  if (res.ok) return;
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (e) {
+    throw new Error(`${fallback} (HTTP ${res.status}; the reply could not be read: ${toErrorMessage(e)})`);
+  }
+  throw new Error(text || fallback);
+}
+
 export function useCrudResource<T>(config: UseCrudResourceConfig<T>) {
   const {
     endpoint,
@@ -123,10 +135,7 @@ export function useCrudResource<T>(config: UseCrudResourceConfig<T>) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(text || saveErrorMessage(isCreating));
-      }
+      await assertReply(res, saveErrorMessage(isCreating));
       const result = await res.json() as { data?: unknown } | null;
       await queryClient.invalidateQueries({ queryKey });
       const resolved = resolveSelected(payload, result?.data, isCreating);
@@ -149,10 +158,7 @@ export function useCrudResource<T>(config: UseCrudResourceConfig<T>) {
       onConfirm: async () => {
         try {
           const res = await authFetch(deleteUrl(item), { method: "DELETE" });
-          if (!res.ok) {
-            const text = await res.text().catch(() => "");
-            throw new Error(text || deleteErrorMessage);
-          }
+          await assertReply(res, deleteErrorMessage);
           await queryClient.invalidateQueries({ queryKey });
           setSelected((current) => resolveAfterDelete(current, item));
           showSuccess(deleteSuccessMessage);

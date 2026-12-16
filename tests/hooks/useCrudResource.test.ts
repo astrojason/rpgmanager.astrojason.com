@@ -166,6 +166,20 @@ describe('useCrudResource', () => {
     expect(result.current.isSaving).toBe(false);
   });
 
+  it('says that the reply could not be read instead of dropping it', async () => {
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: false, status: 502, text: async () => { throw new Error('stream cut'); } });
+
+    const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.handleCreate({ name: 'Alpha' }));
+    await act(async () => { await result.current.handleSave(); });
+
+    expect(result.current.error).toContain('502');
+    expect(result.current.error).toContain('stream cut');
+  });
+
   it('opens a confirm dialog on delete and performs the DELETE request on confirm', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => [{ id: '1', name: 'Alpha' }] })
