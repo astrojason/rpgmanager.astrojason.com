@@ -47,7 +47,7 @@ export function SearchAndStatus({ searchTerm, setSearchTerm, FILTERS, setStatusF
   );
 }
 
-export function NpcCard({ npc, router, hasValidImage, displayName, isDM, isAdmin, isNameHidden, getFactionName }: {
+interface NpcCardProps {
   npc: NPC;
   router: ReturnType<typeof useRouter>;
   hasValidImage: (src?: string | null | undefined) => boolean;
@@ -56,17 +56,12 @@ export function NpcCard({ npc, router, hasValidImage, displayName, isDM, isAdmin
   isAdmin: boolean;
   isNameHidden: (npc: NPC) => boolean;
   getFactionName: (factionId: string) => string;
-}) {
+}
+
+type PortraitProps = Pick<NpcCardProps, "npc" | "hasValidImage" | "displayName" | "isDM" | "isAdmin">;
+
+function CardPortrait({ npc, hasValidImage, displayName, isDM, isAdmin }: PortraitProps) {
   return (
-    <div
-      key={npc.id}
-      onClick={() => router.push(`/campaign/npcs/${npc.id}`)}
-      className="grim-tome p-0 overflow-hidden cursor-pointer grid border border-grim-line"
-      style={{ gridTemplateColumns: "38% 1fr", transition: "transform 0.15s ease, border-color 0.15s ease" }}
-      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translateY(-2px)"; (e.currentTarget as HTMLElement).style.borderColor = "var(--grim-gold-2)"; }}
-      onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = ""; (e.currentTarget as HTMLElement).style.borderColor = "var(--grim-line)"; }}
-    >
-      {/* Portrait */}
       <div className="relative aspect-square">
         {hasValidImage(npc.image) ? (
           <Image
@@ -86,8 +81,38 @@ export function NpcCard({ npc, router, hasValidImage, displayName, isDM, isAdmin
           )}
         </div>
       </div>
+  );
+}
 
-      {/* Card body */}
+type FootnoteProps = Pick<NpcCardProps, "npc" | "isDM" | "isAdmin" | "getFactionName">;
+
+function CardFootnotes({ npc, isDM, isAdmin, getFactionName }: FootnoteProps) {
+  return (
+    <>
+        {npc.factions && npc.factions.length > 0 && (
+          <div className="mt-auto pt-1.75 border-t border-dashed border-grim-line">
+            <div className="grim-mono text-xs text-grim-ink-4 tracking-wider-2 uppercase truncate">
+              ⚑ {getFactionName(npc.factions[0])}
+            </div>
+          </div>
+        )}
+        {(isDM || isAdmin) && npc.roleplaying_notes && (
+          <div className="mt-1.5 pt-1.5 border-t border-dashed border-grim-arcane/25">
+            <div
+              className="grim-card-md text-sm line-clamp-2"
+              style={{ color: "oklch(0.70 0.12 285)", lineHeight: 1.4 }}
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(npc.roleplaying_notes) }}
+            />
+          </div>
+        )}
+    </>
+  );
+}
+
+type CardBodyProps = Pick<NpcCardProps, "npc" | "displayName" | "isDM" | "isAdmin" | "isNameHidden" | "getFactionName">;
+
+function CardBody({ npc, displayName, isDM, isAdmin, isNameHidden, getFactionName }: CardBodyProps) {
+  return (
       <div className="pt-2.5 px-3 pb-3 flex flex-col justify-start">
         <div className="flex items-baseline gap-1.5 min-w-0">
           <div className="font-display text-2xl text-grim-gold leading-none tracking-normal truncate">
@@ -117,23 +142,23 @@ export function NpcCard({ npc, router, hasValidImage, displayName, isDM, isAdmin
             dangerouslySetInnerHTML={{ __html: renderMarkdown(npc.description) }}
           />
         )}
-        {npc.factions && npc.factions.length > 0 && (
-          <div className="mt-auto pt-1.75 border-t border-dashed border-grim-line">
-            <div className="grim-mono text-xs text-grim-ink-4 tracking-wider-2 uppercase truncate">
-              ⚑ {getFactionName(npc.factions[0])}
-            </div>
-          </div>
-        )}
-        {(isDM || isAdmin) && npc.roleplaying_notes && (
-          <div className="mt-1.5 pt-1.5 border-t border-dashed border-grim-arcane/25">
-            <div
-              className="grim-card-md text-sm line-clamp-2"
-              style={{ color: "oklch(0.70 0.12 285)", lineHeight: 1.4 }}
-              dangerouslySetInnerHTML={{ __html: renderMarkdown(npc.roleplaying_notes) }}
-            />
-          </div>
-        )}
+        <CardFootnotes npc={npc} isDM={isDM} isAdmin={isAdmin} getFactionName={getFactionName} />
       </div>
+  );
+}
+
+export function NpcCard({ npc, router, hasValidImage, displayName, isDM, isAdmin, isNameHidden, getFactionName }: NpcCardProps) {
+  return (
+    <div
+      key={npc.id}
+      onClick={() => router.push(`/campaign/npcs/${npc.id}`)}
+      className="grim-tome p-0 overflow-hidden cursor-pointer grid border border-grim-line"
+      style={{ gridTemplateColumns: "38% 1fr", transition: "transform 0.15s ease, border-color 0.15s ease" }}
+      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translateY(-2px)"; (e.currentTarget as HTMLElement).style.borderColor = "var(--grim-gold-2)"; }}
+      onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = ""; (e.currentTarget as HTMLElement).style.borderColor = "var(--grim-line)"; }}
+    >
+      <CardPortrait npc={npc} hasValidImage={hasValidImage} displayName={displayName} isDM={isDM} isAdmin={isAdmin} />
+      <CardBody npc={npc} displayName={displayName} isDM={isDM} isAdmin={isAdmin} isNameHidden={isNameHidden} getFactionName={getFactionName} />
     </div>
   );
 }

@@ -16,6 +16,24 @@ import { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
 import { PAGE_SIZE,Pagination,NpcCard,SearchAndStatus } from "./parts";
 
+const isNameHidden = (npc: NPC) => Boolean(npc.nameHidden || npc.hide_name);
+
+/** A hidden name is only searchable by its public display name. */
+function matchesSearch(npc: NPC, searchTerm: string) {
+  const term = searchTerm.trim().toLowerCase();
+  const name = isNameHidden(npc) ? npc.display_name : npc.name;
+  return term === "" || [name, npc.aka, npc.race, npc.location, npc.description]
+    .some((text) => Boolean(text) && String(text).toLowerCase().includes(term));
+}
+
+function matchesStatus(npc: NPC, filter: string) {
+  const status = (npc.status || "").toLowerCase();
+  if (filter === "all") return true;
+  if (filter === "hidden") return Boolean(npc.hidden);
+  if (filter === "deceased") return status === "deceased" || status === "dead";
+  return status === filter;
+}
+
 export default function NPCsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -47,7 +65,6 @@ export default function NPCsPage() {
 
   const visibleNPCs = npcData.filter((npc: NPC) => !npc.hidden || isDM || isAdmin);
 
-  const isNameHidden = (npc: NPC) => Boolean(npc.nameHidden || npc.hide_name);
   const displayName = (npc: NPC) => {
     const clean = (v?: string | null) => sanitizeOptionalText(v) ?? "";
     const showRealName = !isNameHidden(npc) || isDM || isAdmin;
@@ -62,26 +79,7 @@ export default function NPCsPage() {
     return faction ? faction.name : factionId;
   };
 
-  const filteredNPCs = visibleNPCs.filter((npc) => {
-    const term = searchTerm.trim().toLowerCase();
-    const allowRealName = !isNameHidden(npc);
-    const matchesSearch =
-      term === "" ||
-      (allowRealName && Boolean(npc.name) && npc.name!.toLowerCase().includes(term)) ||
-      (isNameHidden(npc) && Boolean(npc.display_name) && (npc.display_name as string).toLowerCase().includes(term)) ||
-      (Boolean(npc.aka) && (npc.aka as string).toLowerCase().includes(term)) ||
-      (Boolean(npc.race) && npc.race!.toLowerCase().includes(term)) ||
-      (Boolean(npc.location) && npc.location!.toLowerCase().includes(term)) ||
-      (Boolean(npc.description) && npc.description!.toLowerCase().includes(term));
-    const s = (npc.status || "").toLowerCase();
-    const matchesStatus =
-      statusFilter === "all" ||
-      (statusFilter === "hidden" && npc.hidden) ||
-      (statusFilter === "alive" && s === "alive") ||
-      (statusFilter === "unknown" && s === "unknown") ||
-      (statusFilter === "deceased" && (s === "deceased" || s === "dead"));
-    return matchesSearch && matchesStatus;
-  });
+  const filteredNPCs = visibleNPCs.filter((npc) => matchesSearch(npc, searchTerm) && matchesStatus(npc, statusFilter));
 
   const sortedNPCs = [...filteredNPCs].sort((a, b) => {
     const la = displayName(a).toLowerCase() || (a.id || "").toLowerCase();
