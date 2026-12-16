@@ -1,6 +1,6 @@
 import { vi, beforeEach } from 'vitest';
 import React from 'react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 type FnMock = ReturnType<typeof vi.fn>;
 

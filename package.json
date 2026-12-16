@@ -1,6 +1,6 @@
 {
   "name": "rpg-manager",
-  "version": "1.21.73",
+  "version": "1.21.74",
   "private": true,
   "scripts": {
     "dev": "open http://localhost:3000 & next dev --turbopack",
@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.2.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
@@ -39,6 +39,6 @@
     "jsdom": "^31.3.0",
     "tailwindcss": "^4",
     "typescript": "~6.0",
-    "vitest": "^4.0.15"
+    "vitest": "^5.1.2"
   }
 }
