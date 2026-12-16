@@ -71,7 +71,7 @@ export function TopBar({ router, deity, isDM, isAdmin, dmMode, setDmMode, startE
   isDM: boolean;
   isAdmin: boolean;
   dmMode: boolean;
-  setDmMode: Dispatch<SetStateAction<boolean>>;
+  setDmMode: (on: boolean) => void;
   startEditing: () => void;
   handleDelete: () => void;
 }) {

@@ -6,7 +6,7 @@ import { stripExteriorLabel } from "@/utils/locations";
 import { Location,SessionRecap,UserNote } from "@/types/interfaces";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import Link from "next/link";
-import type { Dispatch,SetStateAction } from "react";
+import type { SetStateAction } from "react";
 
 export function TopBar({ router, location, isDM, isAdmin, dmMode, setDmMode }: {
   router: ReturnType<typeof useRouter>;
@@ -14,7 +14,7 @@ export function TopBar({ router, location, isDM, isAdmin, dmMode, setDmMode }: {
   isDM: boolean;
   isAdmin: boolean;
   dmMode: boolean;
-  setDmMode: Dispatch<SetStateAction<boolean>>;
+  setDmMode: (on: boolean) => void;
 }) {
   return (
     <div className="flex items-center justify-between mb-5.5">

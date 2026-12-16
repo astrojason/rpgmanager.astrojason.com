@@ -1,6 +1,6 @@
 "use client";
 
-import { useState,useEffect,useMemo } from "react";
+import { useState,useMemo } from "react";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -14,6 +14,7 @@ import { safeImageSrc } from "@/utils/sanitize";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import ConfirmModal from "@/components/ConfirmModal";
 import { PartyNotes,MasterNotes,Appearances,Followers,StatStrip,NameHeading,TopBar,EditDeityModal } from "./parts";
+import { useDmMode } from "@/hooks/useDmMode";
 import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function DeityDetailPage() {
@@ -25,11 +26,11 @@ export default function DeityDetailPage() {
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingDeity, setEditingDeity] = useState<Partial<Deity>>({});
-  const [dmMode, setDmMode] = useState(false);
 
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
+  const [dmMode, setDmMode] = useDmMode(isDM || isAdmin);
   const actions = useRecordActions("/api/data/deities", setError);
 
   usePageTracking();
@@ -42,8 +43,6 @@ export default function DeityDetailPage() {
 
   const deity = useMemo(() => allDeities.find(d => String(d.id) === id) ?? null, [allDeities, id]);
   const notFound = !loading && !deity;
-
-  useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const handleSave = async (data: Partial<Deity>) => {
     if (!(await actions.save(data))) return;

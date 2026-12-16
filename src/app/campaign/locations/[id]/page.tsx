@@ -1,6 +1,6 @@
 "use client";
 
-import { useState,useEffect,useMemo } from "react";
+import { useState,useMemo } from "react";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -12,6 +12,7 @@ import { Location,SessionRecap,UserNote } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import { MasterNotes,PartyNotes,Appearances,Districts,Detail,Hero,TopBar } from "./parts";
+import { useDmMode } from "@/hooks/useDmMode";
 import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function LocationDetailPage() {
@@ -19,11 +20,11 @@ export default function LocationDetailPage() {
   const id = Array.isArray(params.id) ? params.id[0] : String(params.id ?? "");
   const router = useRouter();
 
-  const [dmMode, setDmMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
+  const [dmMode, setDmMode] = useDmMode(isDM || isAdmin);
   const userId = useEffectiveUserId();
   const actions = useRecordActions("/api/data/locations", setError);
 
@@ -39,8 +40,6 @@ export default function LocationDetailPage() {
     allRecaps.filter(r => (r.tagged_locations ?? []).includes(id)).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
     [allRecaps, id]
   );
-
-  useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const handleUpdateNotes = async (notes: UserNote[]) => {
     if (!location) return;

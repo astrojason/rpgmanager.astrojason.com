@@ -1,6 +1,6 @@
 "use client";
 
-import { useState,useEffect,useMemo } from "react";
+import { useState,useMemo } from "react";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -12,6 +12,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
 import { EntityItem,Appearances,PartyNotes,MasterNotes,AssociatedPlaces,CarriedBy,AssociatedSouls,Hero,TopBar,EditItemModal } from "./parts";
+import { useDmMode } from "@/hooks/useDmMode";
 import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function ItemDetailPage() {
@@ -23,11 +24,11 @@ export default function ItemDetailPage() {
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Partial<Item>>({});
-  const [dmMode, setDmMode] = useState(false);
 
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
+  const [dmMode, setDmMode] = useDmMode(isDM || isAdmin);
   const actions = useRecordActions("/api/data/items", setError);
 
   usePageTracking();
@@ -48,8 +49,6 @@ export default function ItemDetailPage() {
     }
     return flat;
   }, [rawLocs]);
-
-  useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const handleSave = async (data: Partial<Item>) => {
     if (!(await actions.save(data))) return;

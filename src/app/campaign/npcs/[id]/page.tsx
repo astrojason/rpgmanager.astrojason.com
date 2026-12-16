@@ -1,6 +1,6 @@
 "use client";
 
-import { useState,useEffect,useMemo } from "react";
+import { useState,useMemo } from "react";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -13,6 +13,7 @@ import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
 import { safeImageSrc,sanitizeOptionalText } from "@/utils/sanitize";
 import { Appearances,ConnectedSouls,DevotionList,PartyNotes,MasterNotes,RoleplayingNotes,Background,StatStrip,StatusChips,NameHeading,Portrait,TopBar,PortraitLightbox,EditNpcModal } from "./parts";
+import { useDmMode } from "@/hooks/useDmMode";
 import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function NPCDetailPage() {
@@ -25,11 +26,11 @@ export default function NPCDetailPage() {
   const [editingNPC, setEditingNPC] = useState<Partial<NPC>>({});
   const [showEditForm, setShowEditForm] = useState(false);
   const [showFullImage, setShowFullImage] = useState(false);
-  const [dmMode, setDmMode] = useState(false);
 
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
+  const [dmMode, setDmMode] = useDmMode(isDM || isAdmin);
   const actions = useRecordActions("/api/data/npcs", setError);
 
   usePageTracking();
@@ -49,8 +50,6 @@ export default function NPCDetailPage() {
     [allRecaps, id]
   );
   const deities = useMemo(() => allDeities.filter(d => (d.follower_npcs ?? []).includes(id) && (!d.hidden || dmMode)), [allDeities, id, dmMode]);
-
-  useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const cleanText = (value?: string | null) => sanitizeOptionalText(value) ?? "";
   const isNameHidden = (n: NPC) => Boolean(n.nameHidden || n.hide_name);
