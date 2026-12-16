@@ -6,7 +6,7 @@ import { Deity } from "@/types/interfaces";
 import { safeImageSrc } from "@/utils/sanitize";
 import type { Dispatch,SetStateAction } from "react";
 
-export function alignmentChipClass(alignment?: string): string {
+function alignmentChipClass(alignment?: string): string {
   const a = (alignment || "").toLowerCase();
   if (a.includes("good")) return "grim-chip is-alive";
   if (a.includes("evil")) return "grim-chip is-deceased";

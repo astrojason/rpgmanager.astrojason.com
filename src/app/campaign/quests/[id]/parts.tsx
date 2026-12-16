@@ -8,7 +8,7 @@ import { isLegacyNote,formatNoteTimestamp } from "@/utils/questUtils";
 import Link from "next/link";
 import type { Dispatch,SetStateAction } from "react";
 
-export const STATUS_TONE: Record<string, { chip: string; word: string; rail: string; glow: boolean }> = {
+const STATUS_TONE: Record<string, { chip: string; word: string; rail: string; glow: boolean }> = {
   active:    { chip: "is-ember",  word: "active",   rail: "var(--grim-ember)",  glow: true },
   completed: { chip: "",          word: "completed", rail: "var(--grim-line-2)", glow: false },
   closed:    { chip: "is-dead",   word: "closed",    rail: "var(--grim-blood-2)", glow: false },

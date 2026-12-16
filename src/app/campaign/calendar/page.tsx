@@ -37,7 +37,7 @@ export default function CalendarPage() {
     );
   }
 
-  const { current: initialCurrent, static: staticData, events, categories } = calendarData;
+  const { current: initialCurrent, static: staticData, categories } = calendarData;
   const months = staticData.months;
   const weekdays = staticData.weekdays;
   const colCount = weekdays.length || 10;

@@ -31,7 +31,7 @@ export function TextField({ label, value, onChange, className, type = "text", ..
   );
 }
 
-export type Option = string | { value: string; label: string };
+type Option = string | { value: string; label: string };
 
 interface SelectFieldProps {
   label: string;

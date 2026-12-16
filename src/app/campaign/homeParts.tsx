@@ -15,7 +15,7 @@ export interface ChapterData {
   lastUpdated?: string;
 }
 
-export const ROMAN_NUMERALS: [number, string][] = [
+const ROMAN_NUMERALS: [number, string][] = [
   [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"],
   [100, "c"], [90, "xc"], [50, "l"], [40, "xl"],
   [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
@@ -45,14 +45,14 @@ export interface NextSessionData {
   skipReason?: string;
 }
 
-export const QUICK_LINKS = [
+const QUICK_LINKS = [
   { sigil: "⌬", title: "Forge VTT",     sub: "Virtual tabletop",  tint: "ember",  href: "https://azorians-bounty.forge-vtt.com/" },
   { sigil: "✠", title: "D&D Beyond",    sub: "Sheets & spells",    tint: "arcane", href: "https://www.dndbeyond.com/campaigns/4659028" },
   { sigil: "☾", title: "Session Recap", sub: "Last night's tale",  tint: "gold",   href: "/campaign/recaps" },
   { sigil: "⚔", title: "Pronunciations",sub: "Name guide",         tint: "blood",  href: "/campaign/pronunciations" },
 ];
 
-export const HOUSE_RULES = [
+const HOUSE_RULES = [
   {
     roman: "I",
     label: "Of Natural Twenties",
@@ -73,7 +73,7 @@ export const HOUSE_RULES = [
   },
 ];
 
-export function sigilStyle(tint: string): { className: string; style: React.CSSProperties } {
+function sigilStyle(tint: string): { className: string; style: React.CSSProperties } {
   const gradients: Record<string, string> = {
     ember: "linear-gradient(180deg, oklch(0.40 0.12 40), oklch(0.25 0.08 35))",
     arcane: "linear-gradient(180deg, oklch(0.30 0.10 285), oklch(0.20 0.06 290))",
@@ -92,7 +92,7 @@ export function sigilStyle(tint: string): { className: string; style: React.CSSP
   };
 }
 
-export function toPlainText(md: string): string {
+function toPlainText(md: string): string {
   return md
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
@@ -104,13 +104,13 @@ export function toPlainText(md: string): string {
     .trim();
 }
 
-export function questRailState(status: string) {
+function questRailState(status: string) {
   if (status === 'active') return 'ember';
   if (status === 'onhold') return 'arcane';
   return 'dim';
 }
 
-export function questMeta(status: string) {
+function questMeta(status: string) {
   if (status === 'active') return 'in motion';
   if (status === 'onhold') return 'stalled';
   if (status === 'completed') return 'completed';
@@ -118,14 +118,14 @@ export function questMeta(status: string) {
   return status;
 }
 
-export function questDescription(quest: Quest): string {
+function questDescription(quest: Quest): string {
   if (!quest.notes || quest.notes.length === 0) return '';
   const last = quest.notes[quest.notes.length - 1];
   const raw = typeof last === 'string' ? last : (last as UserNote).content;
   return toPlainText(raw).slice(0, 120);
 }
 
-export function statusLabel(status?: string) {
+function statusLabel(status?: string) {
   if (!status) return "unknown";
   const s = status.toLowerCase();
   if (s === "alive") return "alive";

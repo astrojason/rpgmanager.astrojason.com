@@ -153,13 +153,6 @@ export default function CampaignHome() {
   const upcomingDate = useMemo(() => determineUpcomingSessionDate(sessionData, new Date()), [sessionData]);
   const daysUntil = useMemo(() => calculateDaysUntil(upcomingDate, new Date()), [upcomingDate]);
 
-  const daysLabel = sessionData?.isSkipped
-    ? "Skipped"
-    : daysUntil === null ? "TBD"
-    : daysUntil === 0 ? "Today!"
-    : daysUntil === 1 ? "Tomorrow"
-    : `${daysUntil}`;
-
   const sessionDateStr = formatSessionDate(upcomingDate ?? storedDate);
 
   return (

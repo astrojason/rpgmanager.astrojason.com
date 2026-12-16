@@ -12,9 +12,9 @@ import Link from "next/link";
 import { QUEST_STATUS_OPTIONS } from "@/utils/questStatus";
 import type { Dispatch,RefObject,SetStateAction } from "react";
 
-export const DEPTH_INDENT = ["", "ml-8", "ml-16"];
+const DEPTH_INDENT = ["", "ml-8", "ml-16"];
 
-export const STATUS_TONE: Record<string, { chip: string; word: string; rail: string; railClass: string; glow: boolean }> = {
+const STATUS_TONE: Record<string, { chip: string; word: string; rail: string; railClass: string; glow: boolean }> = {
   active:       { chip: "is-ember",  word: "active",       rail: "var(--grim-ember)",   railClass: "bg-grim-ember",   glow: true },
   rumored:      { chip: "is-arcane", word: "rumored",      rail: "var(--grim-arcane)",  railClass: "bg-grim-arcane",  glow: false },
   completed:    { chip: "",          word: "completed",    rail: "var(--grim-line-2)",  railClass: "bg-grim-line-2",  glow: false },
@@ -26,7 +26,7 @@ export function getTone(status: string) {
   return STATUS_TONE[status] ?? { chip: "is-unknown", word: status, rail: "var(--grim-bone)", railClass: "bg-grim-bone", glow: false };
 }
 
-export const FILTERS = [
+const FILTERS = [
   { id: "all",          label: "All Errands" },
   { id: "active",       label: "Active" },
   { id: "rumored",      label: "Rumored" },
@@ -203,7 +203,7 @@ export function QuestCard({ quest, questRefs, depth, isActive, tone, isClosed, n
   );
 }
 
-export function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, quest, isDM, canEditNote, handleStartEditNote, handleDeleteNote }: {
+function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, quest, isDM, canEditNote, handleStartEditNote, handleDeleteNote }: {
   notes: UserNote[];
   editingNoteId: string | null;
   editingNoteContent: string;
@@ -290,7 +290,7 @@ export function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditin
   );
 }
 
-export function SessionReferences({ recapsData, quest }: {
+function SessionReferences({ recapsData, quest }: {
   recapsData: SessionRecap[];
   quest: Quest;
 }) {
@@ -319,7 +319,7 @@ export function SessionReferences({ recapsData, quest }: {
   );
 }
 
-export function AddNote({ userId, editingNote, quest, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
+function AddNote({ userId, editingNote, quest, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
   userId: string | undefined;
   editingNote: string | null;
   quest: Quest;

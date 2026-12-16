@@ -6,7 +6,7 @@ import ErrorBlock from "@/components/ErrorBlock";
 import { AB_OFFSET,buildDateLabel,getCategoryColor,yearLabel } from "@/utils/calendar";
 import type { Dispatch,SetStateAction } from "react";
 
-export const TENDAY_LABELS = ["I", "II", "III", "IV", "V"];
+const TENDAY_LABELS = ["I", "II", "III", "IV", "V"];
 
 export const TENDAY_NAMES = [
   "Tenday the First",

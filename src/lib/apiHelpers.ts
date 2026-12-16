@@ -52,7 +52,7 @@ export function filterForRole<T extends { hidden?: boolean; gm_notes?: string | 
     });
 }
 
-export function requireId(
+function requireId(
   searchParams: URLSearchParams,
   idRequiredMessage: string
 ): { id: string } | { error: NextResponse } {

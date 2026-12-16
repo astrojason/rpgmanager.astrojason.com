@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Item } from "@/types/interfaces";
 import type { CSSProperties,Dispatch,SetStateAction } from "react";
 
-export const CATEGORIES = [
+const CATEGORIES = [
   { id: "all", label: "All" },
   { id: "Magic Item", label: "Magic" },
   { id: "Artifact", label: "Artifacts" },

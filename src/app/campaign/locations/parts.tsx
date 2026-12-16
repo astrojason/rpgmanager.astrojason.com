@@ -41,7 +41,7 @@ export function MapPanel({ selectedArea, mainLocation, sublocations, handleAreaC
   );
 }
 
-export function AreaPanel({ selectedArea, handleCloseDetail, router }: {
+function AreaPanel({ selectedArea, handleCloseDetail, router }: {
   selectedArea: Location;
   handleCloseDetail: () => void;
   router: ReturnType<typeof useRouter>;

@@ -6,7 +6,7 @@ import { Faction } from "@/types/interfaces";
 import { safeImageSrc } from "@/utils/sanitize";
 import type { Dispatch,SetStateAction } from "react";
 
-export const FACTION_CRESTS: Record<string, string> = {
+const FACTION_CRESTS: Record<string, string> = {
   "Ship Crew": "☾",
   "Criminal Organization": "⚔",
   "Political Organization": "✶",
@@ -18,11 +18,11 @@ export const FACTION_CRESTS: Record<string, string> = {
   "Guild": "⚙",
 };
 
-export function getFactionCrest(type: string): string {
+function getFactionCrest(type: string): string {
   return FACTION_CRESTS[type] || "⚑";
 }
 
-export function statusChipClass(status?: string): string {
+function statusChipClass(status?: string): string {
   const s = (status || "").toLowerCase();
   if (s === "active") return "grim-chip is-alive";
   if (s === "destroyed" || s === "disbanded" || s === "dead") return "grim-chip is-dead";

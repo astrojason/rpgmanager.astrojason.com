@@ -23,19 +23,19 @@ export interface DisplayNameUpdateData {
   displayName: string;
 }
 
-export const ROLE_AVATAR_BG: Record<string, string> = {
+const ROLE_AVATAR_BG: Record<string, string> = {
   admin:  "linear-gradient(180deg, oklch(0.40 0.16 22), oklch(0.28 0.14 22))",
   dm:     "linear-gradient(180deg, oklch(0.40 0.12 40), oklch(0.28 0.08 35))",
   player: "linear-gradient(180deg, oklch(0.38 0.09 145), oklch(0.24 0.06 145))",
 };
 
-export const ROLE_AVATAR_BORDER: Record<string, string> = {
+const ROLE_AVATAR_BORDER: Record<string, string> = {
   admin:  "var(--grim-blood-2)",
   dm:     "var(--grim-ember)",
   player: "oklch(0.55 0.090 145)",
 };
 
-export const SELECT_CLASS = "bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-lg py-1.5 px-2.5 outline-none rounded-xs";
+const SELECT_CLASS = "bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-lg py-1.5 px-2.5 outline-none rounded-xs";
 
 export function RoleDescriptions() {
   return (
@@ -143,7 +143,7 @@ export function UserRow({ user, initials, isEditing, newDisplayName, setNewDispl
   );
 }
 
-export function Identity({ user, initials, isEditing, newDisplayName, setNewDisplayName }: {
+function Identity({ user, initials, isEditing, newDisplayName, setNewDisplayName }: {
   user: { assignedCharacter: string | null; uid: string; email: string; role: string; displayName?: string | undefined; lastSignIn?: string | undefined; created?: string | undefined; };
   initials: string;
   isEditing: boolean;
@@ -186,7 +186,7 @@ export function Identity({ user, initials, isEditing, newDisplayName, setNewDisp
   );
 }
 
-export function CharacterCell({ isEditing, newCharacter, setNewCharacter, pcs, user, charName }: {
+function CharacterCell({ isEditing, newCharacter, setNewCharacter, pcs, user, charName }: {
   isEditing: boolean;
   newCharacter: string;
   setNewCharacter: Dispatch<SetStateAction<string>>;
@@ -220,7 +220,7 @@ export function CharacterCell({ isEditing, newCharacter, setNewCharacter, pcs, u
   );
 }
 
-export function RowActions({ isEditing, handleSaveRole, loading, handleCancelEdit, handleEditRole, user }: {
+function RowActions({ isEditing, handleSaveRole, loading, handleCancelEdit, handleEditRole, user }: {
   isEditing: boolean;
   handleSaveRole: () => void;
   loading: boolean;

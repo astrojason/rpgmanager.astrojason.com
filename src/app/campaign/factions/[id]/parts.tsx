@@ -6,7 +6,7 @@ import { Faction,NPC,PC } from "@/types/interfaces";
 import Link from "next/link";
 import type { Dispatch,SetStateAction } from "react";
 
-export const FACTION_CRESTS: Record<string, string> = {
+const FACTION_CRESTS: Record<string, string> = {
   "Ship Crew": "☾",
   "Criminal Organization": "⚔",
   "Political Organization": "✶",
@@ -18,18 +18,11 @@ export const FACTION_CRESTS: Record<string, string> = {
   "Guild": "⚙",
 };
 
-export function getFactionCrest(type: string): string {
+function getFactionCrest(type: string): string {
   return FACTION_CRESTS[type] || "⚑";
 }
 
-export function statusChipClass(status?: string): string {
-  const s = (status || "").toLowerCase();
-  if (s === "active") return "grim-chip is-alive";
-  if (s === "destroyed" || s === "disbanded" || s === "dead") return "grim-chip is-dead";
-  return "grim-chip is-unknown";
-}
-
-export function HeraldCrest({ type }: { type: string }) {
+function HeraldCrest({ type }: { type: string }) {
   return (
     <div className="w-20 h-24 shrink-0 flex items-center justify-center font-display text-5xl text-grim-gold border border-grim-gold-2" style={{
       background: "linear-gradient(180deg, oklch(0.28 0.08 40), oklch(0.18 0.05 35))",
@@ -41,7 +34,7 @@ export function HeraldCrest({ type }: { type: string }) {
   );
 }
 
-export function BannerText({ faction, totalMembers }: { faction: Faction; totalMembers: number }) {
+function BannerText({ faction, totalMembers }: { faction: Faction; totalMembers: number }) {
   return (
     <div>
       <div className="grim-mono text-sm tracking-widest-5 text-grim-gold-2 uppercase">{faction.type}</div>
@@ -58,7 +51,7 @@ export function BannerText({ faction, totalMembers }: { faction: Faction; totalM
   );
 }
 
-export function MemberCard({ image, name, sub, deceased, href, hidden, nameHidden }: { image?: string; name: string; sub: string; deceased?: boolean; href: string; hidden?: boolean; nameHidden?: boolean }) {
+function MemberCard({ image, name, sub, deceased, href, hidden, nameHidden }: { image?: string; name: string; sub: string; deceased?: boolean; href: string; hidden?: boolean; nameHidden?: boolean }) {
   return (
     <Link href={href} className="no-underline">
       <div

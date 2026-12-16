@@ -12,7 +12,7 @@ import type { Dispatch,SetStateAction } from "react";
 
 export interface EntityItem { id: string; name: string; }
 
-export function categoryChipStyle(category: string): { className: string; style?: React.CSSProperties } {
+function categoryChipStyle(category: string): { className: string; style?: React.CSSProperties } {
   const c = (category || "").toLowerCase();
   if (c.includes("magic")) return { className: "bg-grim-arcane-2/18 border border-grim-arcane-2/45 text-grim-arcane" };
   if (c.includes("artifact")) return { className: "bg-grim-ember/14 border border-grim-ember/45 text-grim-ember-2" };

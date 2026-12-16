@@ -6,7 +6,7 @@ import type { Deity } from "@/types/interfaces";
 import FormModal from "./FormModal";
 import { ModalCheckbox, ModalInput, ModalMarkdown, ModalSelect } from "./formFields";
 
-export const ALIGNMENTS = [
+const ALIGNMENTS = [
   "Lawful Good", "Neutral Good", "Chaotic Good",
   "Lawful Neutral", "True Neutral", "Chaotic Neutral",
   "Lawful Evil", "Neutral Evil", "Chaotic Evil",

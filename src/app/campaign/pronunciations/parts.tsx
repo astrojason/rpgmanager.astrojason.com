@@ -2,7 +2,7 @@
 
 import type { Dispatch,SetStateAction } from "react";
 
-export const FILTERS = [
+const FILTERS = [
   { id: "all",       label: "All Tongues" },
   { id: "npcs",      label: "Souls" },
   { id: "locations", label: "Places" },
@@ -13,7 +13,7 @@ export const FILTERS = [
   { id: "days",      label: "Days" },
 ];
 
-export function PronGrid({ items }: { items: Array<{ name: string; pronunciation?: string }> }) {
+function PronGrid({ items }: { items: Array<{ name: string; pronunciation?: string }> }) {
   return (
     <div className="grid grid-cols-3 gap-3">
       {items.map((item, i) => (

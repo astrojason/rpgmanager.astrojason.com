@@ -30,9 +30,9 @@ export interface Countdown {
   s: number;
 }
 
-export const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, "0");
 
-export function sigilStyle(tint: string): { className: string; style: React.CSSProperties } {
+function sigilStyle(tint: string): { className: string; style: React.CSSProperties } {
   const gradients: Record<string, string> = {
     ember: "linear-gradient(180deg, oklch(0.40 0.12 40), oklch(0.25 0.08 35))",
     arcane: "linear-gradient(180deg, oklch(0.30 0.10 285), oklch(0.20 0.06 290))",

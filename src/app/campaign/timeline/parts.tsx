@@ -16,7 +16,7 @@ export interface TimelineEvent {
   gm_notes?: string;
 }
 
-export const CATEGORIES = [
+const CATEGORIES = [
   { id: "Battle",    color: "var(--grim-ember-2)",  dot: "oklch(0.72 0.165 48)" },
   { id: "Discovery", color: "var(--grim-moss)",     dot: "oklch(0.55 0.090 145)" },
   { id: "Political", color: "var(--grim-arcane)",   dot: "oklch(0.65 0.150 285)" },
@@ -191,7 +191,7 @@ export function TimelineRow({ event, isLast, dotColor, isEditing, editingEvent, 
   );
 }
 
-export function EditEventForm({ editingEvent, setEditingEvent, isDM, editError, setEditingId, setEditError, handleSaveEdit }: {
+function EditEventForm({ editingEvent, setEditingEvent, isDM, editError, setEditingId, setEditError, handleSaveEdit }: {
   editingEvent: TimelineEvent;
   setEditingEvent: Dispatch<SetStateAction<TimelineEvent | null>>;
   isDM: boolean;
@@ -250,7 +250,7 @@ export function EditEventForm({ editingEvent, setEditingEvent, isDM, editError, 
   );
 }
 
-export function EventCard({ event, catColor, canEdit, handleStartEdit, deletingId, handleDelete, isDM }: {
+function EventCard({ event, catColor, canEdit, handleStartEdit, deletingId, handleDelete, isDM }: {
   event: TimelineEvent;
   catColor: string;
   canEdit: boolean;
