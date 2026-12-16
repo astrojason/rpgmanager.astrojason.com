@@ -7,12 +7,14 @@ import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 
 export default function SignOutButton() {
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const handleSignOut = async () => {
     if (!auth) {
       setError("Authentication not initialized — cannot sign out.");
       return;
     }
+    setBusy(true);
     try {
       await signOut(auth);
       // A full load, not router.push: it drops the cached campaign data of whoever signed out.
@@ -20,6 +22,7 @@ export default function SignOutButton() {
       window.location.href = "/auth";
     } catch (e) {
       setError(toErrorMessage(e));
+      setBusy(false);
     }
   };
 
@@ -29,8 +32,9 @@ export default function SignOutButton() {
       <button
         onClick={handleSignOut}
         className="grim-btn is-ghost w-full justify-center"
+        disabled={busy}
       >
-        Sign Out
+        {busy ? "Signing out…" : "Sign Out"}
       </button>
     </div>
   );
