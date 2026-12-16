@@ -1,0 +1,10 @@
+.venv/
+data/chroma_db/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+*.tar
+.claude/
+.pytest_cache/
+changelog.txt
