@@ -3,7 +3,7 @@
 import { useState } from "react";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
 
-export interface FormDialogField {
+interface FormDialogField {
   name: string;
   label: string;
   multiline?: boolean;

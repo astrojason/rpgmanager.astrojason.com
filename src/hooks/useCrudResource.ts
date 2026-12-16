@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "@/utils/authFetch";
 import { toErrorMessage } from "@/components/ErrorBlock";
 
-export interface ConfirmState {
+interface ConfirmState {
   message: string;
   onConfirm: () => void;
 }

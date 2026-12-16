@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-export interface ImpersonationContextType {
+interface ImpersonationContextType {
   impersonatedUserId?: string;
   setImpersonatedUserId: (uid?: string) => void;
 }

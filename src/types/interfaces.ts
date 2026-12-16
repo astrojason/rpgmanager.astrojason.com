@@ -28,18 +28,6 @@ export interface InteractiveImageProps {
   selectedLocationId?: string | null; // ID of the location with open sidebar
 }
 
-export interface NavigationItem {
-  id: string;
-  name: string;
-  icon: React.ComponentType<{ className?: string }>;
-  href: string;
-  description: string;
-}
-
-export interface SideNavigationProps {
-  className?: string;
-}
-
 export interface NPC {
   id: string;
   name?: string;

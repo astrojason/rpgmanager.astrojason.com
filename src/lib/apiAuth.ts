@@ -4,7 +4,7 @@ import { getAdminApp } from "./firebaseAdmin";
 
 export type ServerUserRole = "admin" | "dm" | "player" | null;
 
-export interface VerifiedUser {
+interface VerifiedUser {
   uid: string;
   role: ServerUserRole;
   email?: string;
