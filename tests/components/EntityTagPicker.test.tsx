@@ -60,4 +60,13 @@ describe('EntityTagPicker', () => {
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByText('Aria ×')).toBeTruthy();
   });
+
+  it('stripes the rows of the list', () => {
+    render(<EntityTagPicker npcs={npcs} selectedNpcs={[]} onNpcsChange={vi.fn()} locations={[{ id: 'l1', name: 'Port' }]} selectedLocations={[]} onLocationsChange={vi.fn()} />);
+    expect(screen.getByText('Grendel').closest('label')?.className).toContain('odd:bg-gray-500/10');
+    fireEvent.click(screen.getByRole('button', { name: /^locations/i }));
+    const row = screen.getByText('Port').closest('label')!;
+    expect(row.className).toContain('odd:bg-gray-500/10');
+    expect(row.getAttribute('style')).toBeNull();
+  });
 });

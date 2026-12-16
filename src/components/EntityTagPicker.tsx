@@ -93,10 +93,11 @@ function OptionList({ group, search }: { group: Group; search: string }) {
   if (shown.length === 0) return <div className="py-3 px-3.5 text-grim-ink-4 font-body text-lg">{group.emptyText}</div>;
   return shown.map((item) => {
     const checked = group.selected.includes(item.id);
-    const highlight = group.rowTint
-      ? { style: { background: checked ? group.rowTint : "transparent" } }
-      : {};
-    const highlightClass = group.rowTint ? "" : checked ? " bg-grim-ember/12" : " bg-transparent";
+    const highlight = checked && group.rowTint ? { style: { background: group.rowTint } } : {};
+    // The selected tint replaces the stripe so it stays visible on every row.
+    const highlightClass = !checked
+      ? " odd:bg-gray-500/10 hover:bg-gray-500/20 transition-colors"
+      : group.rowTint ? "" : " bg-grim-ember/12";
     return (
       <label key={item.id} className={`flex items-center gap-2.5 py-1.5 px-3.5 cursor-pointer${highlightClass}`} {...highlight}>
         <input type="checkbox" checked={checked} onChange={() => group.onChange?.(toggled(group.selected, item.id))} {...group.checkbox} />
