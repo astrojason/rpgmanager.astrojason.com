@@ -1,7 +1,6 @@
 "use client";
 
 import { useState,useEffect,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsDM } from "@/utils/role";
@@ -14,6 +13,7 @@ import { safeImageSrc } from "@/utils/sanitize";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import { DeityList,Allegiances,OfThePerson,CharacterHeader,PortraitPane,PortraitModal } from "./parts";
+import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function PCDetailPage() {
   const params = useParams();
@@ -28,22 +28,13 @@ export default function PCDetailPage() {
   const isDM = useIsDM();
   const isAdmin = useIsAdmin();
   const userId = useEffectiveUserId();
-  const queryClient = useQueryClient();
+  const actions = useRecordActions("/api/data/pcs", setError);
 
   usePageTracking();
 
-  const { data: allPcs = [], isPending: loading } = useQuery<PC[]>({
-    queryKey: ['/api/data/pcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/pcs"); if (!r.ok) throw new Error("Failed to load PCs"); return r.json(); },
-  });
-  const { data: factionData = [] } = useQuery<Faction[]>({
-    queryKey: ['/api/data/factions'],
-    queryFn: async () => { const r = await authFetch("/api/data/factions"); if (!r.ok) throw new Error("Failed to load factions"); return r.json(); },
-  });
-  const { data: allDeitiesData = [] } = useQuery<Deity[]>({
-    queryKey: ['/api/data/deities'],
-    queryFn: async () => { const r = await authFetch("/api/data/deities"); if (!r.ok) throw new Error("Failed to load deities"); return r.json(); },
-  });
+  const { data: allPcs = [], isPending: loading } = useRecords<PC>("/api/data/pcs");
+  const { data: factionData = [] } = useRecords<Faction>("/api/data/factions");
+  const { data: allDeitiesData = [] } = useRecords<Deity>("/api/data/deities");
 
   const pc = useMemo(() => allPcs.find((p: PC) => String(p.id) === id) ?? null, [allPcs, id]);
   const notFound = !loading && !pc;
@@ -51,18 +42,7 @@ export default function PCDetailPage() {
 
   const handleUpdateNotes = async (notes: UserNote[]) => {
     if (!pc) return;
-    setError(null);
-    try {
-      const res = await authFetch("/api/data/pcs", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: pc.id, notes }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/pcs'] });
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    await actions.saveNotes(pc.id, notes);
   };
 
   const selectedImage = safeImageSrc(pc?.image);

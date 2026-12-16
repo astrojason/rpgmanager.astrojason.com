@@ -1,7 +1,6 @@
 "use client";
 
 import { useState,useEffect,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -13,6 +12,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
 import { EntityItem,Appearances,PartyNotes,MasterNotes,AssociatedPlaces,CarriedBy,AssociatedSouls,Hero,TopBar,EditItemModal } from "./parts";
+import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function ItemDetailPage() {
   const params = useParams();
@@ -28,30 +28,15 @@ export default function ItemDetailPage() {
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
-  const queryClient = useQueryClient();
+  const actions = useRecordActions("/api/data/items", setError);
 
   usePageTracking();
 
-  const { data: allItems = [], isPending: loading } = useQuery<Item[]>({
-    queryKey: ['/api/data/items'],
-    queryFn: async () => { const r = await authFetch("/api/data/items"); if (!r.ok) throw new Error("Failed to load items"); return r.json(); },
-  });
-  const { data: recaps = [] } = useQuery<SessionRecap[]>({
-    queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => { const r = await authFetch("/api/data/session-recaps"); if (!r.ok) throw new Error("Failed to load recaps"); return r.json(); },
-  });
-  const { data: npcs = [] } = useQuery<NPC[]>({
-    queryKey: ['/api/data/npcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/npcs"); if (!r.ok) throw new Error("Failed to load NPCs"); return r.json(); },
-  });
-  const { data: pcs = [] } = useQuery<PC[]>({
-    queryKey: ['/api/data/pcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/pcs"); if (!r.ok) throw new Error("Failed to load PCs"); return r.json(); },
-  });
-  const { data: rawLocs = [] } = useQuery<{ id: string; name: string; locations?: { id: string; name: string }[] }[]>({
-    queryKey: ['/api/data/locations'],
-    queryFn: async () => { const r = await authFetch("/api/data/locations"); if (!r.ok) throw new Error("Failed to load locations"); return r.json(); },
-  });
+  const { data: allItems = [], isPending: loading } = useRecords<Item>("/api/data/items");
+  const { data: recaps = [] } = useRecords<SessionRecap>("/api/data/session-recaps");
+  const { data: npcs = [] } = useRecords<NPC>("/api/data/npcs");
+  const { data: pcs = [] } = useRecords<PC>("/api/data/pcs");
+  const { data: rawLocs = [] } = useRecords<{ id: string; name: string; locations?: { id: string; name: string }[] }>("/api/data/locations");
 
   const item = useMemo(() => allItems.find(it => String(it.id) === id) ?? null, [allItems, id]);
   const notFound = !loading && !item;
@@ -67,25 +52,9 @@ export default function ItemDetailPage() {
   useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const handleSave = async (data: Partial<Item>) => {
-    setError("");
-    try {
-      const res = await authFetch("/api/data/items", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        let errorMsg = `Server error ${res.status}`;
-        try { const body = await res.json(); if (body.error) errorMsg = body.error; }
-        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
-        throw new Error(errorMsg);
-      }
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/items'] });
-      setShowEditForm(false);
-      setEditingItem({});
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    if (!(await actions.save(data))) return;
+    setShowEditForm(false);
+    setEditingItem({});
   };
 
   const handleDelete = () => {
@@ -94,42 +63,14 @@ export default function ItemDetailPage() {
       message: "Are you sure you want to delete this item?",
       onConfirm: async () => {
         setConfirmState(null);
-        setError("");
-        try {
-          const res = await authFetch(`/api/data/items?id=${item.id}`, { method: "DELETE" });
-          if (!res.ok) {
-            let errorMsg = `Server error ${res.status}`;
-            try { const body = await res.json(); if (body.error) errorMsg = body.error; }
-            catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
-            throw new Error(errorMsg);
-          }
-          router.push("/campaign/items");
-        } catch (e) {
-          setError(toErrorMessage(e));
-        }
+        if (await actions.remove(item.id)) router.push("/campaign/items");
       },
     });
   };
 
   const handleUpdateNotes = async (notes: UserNote[]) => {
     if (!item) return;
-    setError("");
-    try {
-      const res = await authFetch("/api/data/items", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.id, notes }),
-      });
-      if (!res.ok) {
-        let errorMsg = `Server error ${res.status}`;
-        try { const body = await res.json(); if (body.error) errorMsg = body.error; }
-        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
-        throw new Error(errorMsg);
-      }
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/items'] });
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    await actions.saveNotes(item.id, notes);
   };
 
   const startEditing = () => {

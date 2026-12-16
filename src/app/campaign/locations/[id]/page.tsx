@@ -1,7 +1,6 @@
 "use client";
 
 import { useState,useEffect,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -13,6 +12,7 @@ import { Location,SessionRecap,UserNote } from "@/types/interfaces";
 import { authFetch } from "@/utils/authFetch";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import { MasterNotes,PartyNotes,Appearances,Districts,Detail,Hero,TopBar } from "./parts";
+import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function LocationDetailPage() {
   const params = useParams();
@@ -25,18 +25,12 @@ export default function LocationDetailPage() {
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
   const userId = useEffectiveUserId();
-  const queryClient = useQueryClient();
+  const actions = useRecordActions("/api/data/locations", setError);
 
   usePageTracking();
 
-  const { data: allLocations = [], isPending: loading } = useQuery<Location[]>({
-    queryKey: ['/api/data/locations'],
-    queryFn: async () => { const r = await authFetch("/api/data/locations"); if (!r.ok) throw new Error("Failed to load locations"); return r.json(); },
-  });
-  const { data: allRecaps = [] } = useQuery<SessionRecap[]>({
-    queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => { const r = await authFetch("/api/data/session-recaps"); if (!r.ok) throw new Error("Failed to load recaps"); return r.json(); },
-  });
+  const { data: allLocations = [], isPending: loading } = useRecords<Location>("/api/data/locations");
+  const { data: allRecaps = [] } = useRecords<SessionRecap>("/api/data/session-recaps");
 
   const location = useMemo(() => findLocationById(allLocations, id), [allLocations, id]);
 
@@ -50,18 +44,7 @@ export default function LocationDetailPage() {
 
   const handleUpdateNotes = async (notes: UserNote[]) => {
     if (!location) return;
-    setError(null);
-    try {
-      const res = await authFetch("/api/data/locations", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: location.id, notes }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/locations'] });
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    await actions.saveNotes(location.id, notes);
   };
 
   const parseMarkdown = useMemo(

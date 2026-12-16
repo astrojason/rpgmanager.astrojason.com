@@ -1,7 +1,6 @@
 "use client";
 
 import { useState,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useParams,useRouter } from "next/navigation";
 import Image from "next/image";
 import { useIsDM } from "@/utils/role";
@@ -14,6 +13,7 @@ import { safeImageSrc } from "@/utils/sanitize";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import { Appearances,Relationships,PlayerCharacters,Souls,Aims,Charter,Banner } from "./parts";
+import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function FactionDetailPage() {
   const params = useParams();
@@ -26,28 +26,13 @@ export default function FactionDetailPage() {
 
   const isAdmin = useIsAdmin();
   const userId = useEffectiveUserId();
-  const queryClient = useQueryClient();
+  const actions = useRecordActions("/api/data/factions", setError);
 
-  const { data: allFactions = [], isPending: loading } = useQuery<Faction[]>({
-    queryKey: ['/api/data/factions'],
-    queryFn: async () => { const r = await authFetch("/api/data/factions"); if (!r.ok) throw new Error("Failed to load factions"); return r.json(); },
-  });
-  const { data: allNpcs = [] } = useQuery<NPC[]>({
-    queryKey: ['/api/data/npcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/npcs"); if (!r.ok) throw new Error("Failed to load NPCs"); return r.json(); },
-  });
-  const { data: allPcs = [] } = useQuery<PC[]>({
-    queryKey: ['/api/data/pcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/pcs"); if (!r.ok) throw new Error("Failed to load PCs"); return r.json(); },
-  });
-  const { data: allRecaps = [] } = useQuery<{ id?: string; title: string; date: string; tagged_factions?: string[] }[]>({
-    queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => { const r = await authFetch("/api/data/session-recaps"); if (!r.ok) throw new Error("Failed to load recaps"); return r.json(); },
-  });
-  const { data: allQuests = [] } = useQuery<{ id: string; name: string; status: string; tagged_factions?: string[] }[]>({
-    queryKey: ['/api/data/quests'],
-    queryFn: async () => { const r = await authFetch("/api/data/quests"); if (!r.ok) throw new Error("Failed to load quests"); return r.json(); },
-  });
+  const { data: allFactions = [], isPending: loading } = useRecords<Faction>("/api/data/factions");
+  const { data: allNpcs = [] } = useRecords<NPC>("/api/data/npcs");
+  const { data: allPcs = [] } = useRecords<PC>("/api/data/pcs");
+  const { data: allRecaps = [] } = useRecords<{ id?: string; title: string; date: string; tagged_factions?: string[] }>("/api/data/session-recaps");
+  const { data: allQuests = [] } = useRecords<{ id: string; name: string; status: string; tagged_factions?: string[] }>("/api/data/quests");
 
   const faction = useMemo(() => allFactions.find(f => String(f.id) === id) ?? null, [allFactions, id]);
   const notFound = !loading && !faction;
@@ -65,18 +50,7 @@ export default function FactionDetailPage() {
 
   const handleUpdateNotes = async (notes: UserNote[]) => {
     if (!faction) return;
-    setError(null);
-    try {
-      const res = await authFetch("/api/data/factions", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: faction.id, notes }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/factions'] });
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    await actions.saveNotes(faction.id, notes);
   };
 
   if (loading) {

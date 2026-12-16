@@ -1,7 +1,6 @@
 "use client";
 
 import { useState,useEffect,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -14,6 +13,7 @@ import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
 import { safeImageSrc,sanitizeOptionalText } from "@/utils/sanitize";
 import { Appearances,ConnectedSouls,DevotionList,PartyNotes,MasterNotes,RoleplayingNotes,Background,StatStrip,StatusChips,NameHeading,Portrait,TopBar,PortraitLightbox,EditNpcModal } from "./parts";
+import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function NPCDetailPage() {
   const params = useParams();
@@ -30,38 +30,17 @@ export default function NPCDetailPage() {
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
-  const queryClient = useQueryClient();
+  const actions = useRecordActions("/api/data/npcs", setError);
 
   usePageTracking();
 
-  const { data: allNpcs = [], isPending: loading } = useQuery<NPC[]>({
-    queryKey: ['/api/data/npcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/npcs"); if (!r.ok) throw new Error("Failed to load NPCs"); return r.json(); },
-  });
-  const { data: factionData = [] } = useQuery<Faction[]>({
-    queryKey: ['/api/data/factions'],
-    queryFn: async () => { const r = await authFetch("/api/data/factions"); if (!r.ok) throw new Error("Failed to load factions"); return r.json(); },
-  });
-  const { data: allRecaps = [] } = useQuery<SessionRecap[]>({
-    queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => { const r = await authFetch("/api/data/session-recaps"); if (!r.ok) throw new Error("Failed to load recaps"); return r.json(); },
-  });
-  const { data: allDeities = [] } = useQuery<Deity[]>({
-    queryKey: ['/api/data/deities'],
-    queryFn: async () => { const r = await authFetch("/api/data/deities"); if (!r.ok) throw new Error("Failed to load deities"); return r.json(); },
-  });
-  const { data: pcs = [] } = useQuery<PC[]>({
-    queryKey: ['/api/data/pcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/pcs"); if (!r.ok) throw new Error("Failed to load PCs"); return r.json(); },
-  });
-  const { data: locations = [] } = useQuery<Location[]>({
-    queryKey: ['/api/data/locations'],
-    queryFn: async () => { const r = await authFetch("/api/data/locations"); if (!r.ok) throw new Error("Failed to load locations"); return r.json(); },
-  });
-  const { data: items = [] } = useQuery<Item[]>({
-    queryKey: ['/api/data/items'],
-    queryFn: async () => { const r = await authFetch("/api/data/items"); if (!r.ok) throw new Error("Failed to load items"); return r.json(); },
-  });
+  const { data: allNpcs = [], isPending: loading } = useRecords<NPC>("/api/data/npcs");
+  const { data: factionData = [] } = useRecords<Faction>("/api/data/factions");
+  const { data: allRecaps = [] } = useRecords<SessionRecap>("/api/data/session-recaps");
+  const { data: allDeities = [] } = useRecords<Deity>("/api/data/deities");
+  const { data: pcs = [] } = useRecords<PC>("/api/data/pcs");
+  const { data: locations = [] } = useRecords<Location>("/api/data/locations");
+  const { data: items = [] } = useRecords<Item>("/api/data/items");
 
   const npc = useMemo(() => allNpcs.find((n: NPC) => String(n.id) === id) ?? null, [allNpcs, id]);
   const notFound = !loading && !npc;
@@ -89,25 +68,9 @@ export default function NPCDetailPage() {
   };
 
   const handleSaveNPC = async (data: Partial<NPC>) => {
-    setError("");
-    try {
-      const response = await authFetch("/api/data/npcs", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) {
-        let errorMsg = `Server error ${response.status}`;
-        try { const body = await response.json(); if (body.error) errorMsg = body.error; }
-        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
-        throw new Error(errorMsg);
-      }
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/npcs'] });
-      setShowEditForm(false);
-      setEditingNPC({});
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    if (!(await actions.save(data))) return;
+    setShowEditForm(false);
+    setEditingNPC({});
   };
 
   const handleDeleteNPC = () => {
@@ -116,42 +79,14 @@ export default function NPCDetailPage() {
       message: "Are you sure you want to delete this NPC?",
       onConfirm: async () => {
         setConfirmState(null);
-        setError("");
-        try {
-          const response = await authFetch(`/api/data/npcs?id=${npc.id}`, { method: "DELETE" });
-          if (!response.ok) {
-            let errorMsg = `Server error ${response.status}`;
-            try { const body = await response.json(); if (body.error) errorMsg = body.error; }
-            catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
-            throw new Error(errorMsg);
-          }
-          router.push("/campaign/npcs");
-        } catch (e) {
-          setError(toErrorMessage(e));
-        }
+        if (await actions.remove(npc.id)) router.push("/campaign/npcs");
       },
     });
   };
 
   const handleUpdateNPCNotes = async (updatedNotes: UserNote[]) => {
     if (!npc) return;
-    setError("");
-    try {
-      const response = await authFetch("/api/data/npcs", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: npc.id, notes: updatedNotes }),
-      });
-      if (!response.ok) {
-        let errorMsg = `Server error ${response.status}`;
-        try { const body = await response.json(); if (body.error) errorMsg = body.error; }
-        catch (parseErr) { errorMsg += `: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`; }
-        throw new Error(errorMsg);
-      }
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/npcs'] });
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    await actions.saveNotes(npc.id, updatedNotes);
   };
 
   const startEditing = () => {

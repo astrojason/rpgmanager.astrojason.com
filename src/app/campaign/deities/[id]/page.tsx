@@ -1,7 +1,6 @@
 "use client";
 
 import { useState,useEffect,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
@@ -15,6 +14,7 @@ import { safeImageSrc } from "@/utils/sanitize";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import ConfirmModal from "@/components/ConfirmModal";
 import { PartyNotes,MasterNotes,Appearances,Followers,StatStrip,NameHeading,TopBar,EditDeityModal } from "./parts";
+import { useRecordActions, useRecords } from "@/hooks/useRecords";
 
 export default function DeityDetailPage() {
   const params = useParams();
@@ -30,30 +30,15 @@ export default function DeityDetailPage() {
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
-  const queryClient = useQueryClient();
+  const actions = useRecordActions("/api/data/deities", setError);
 
   usePageTracking();
 
-  const { data: allDeities = [], isPending: loading } = useQuery<Deity[]>({
-    queryKey: ['/api/data/deities'],
-    queryFn: async () => { const r = await authFetch("/api/data/deities"); if (!r.ok) throw new Error("Failed to load deities"); return r.json(); },
-  });
-  const { data: recaps = [] } = useQuery<SessionRecap[]>({
-    queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => { const r = await authFetch("/api/data/session-recaps"); if (!r.ok) throw new Error("Failed to load recaps"); return r.json(); },
-  });
-  const { data: quests = [] } = useQuery<Quest[]>({
-    queryKey: ['/api/data/quests'],
-    queryFn: async () => { const r = await authFetch("/api/data/quests"); if (!r.ok) throw new Error("Failed to load quests"); return r.json(); },
-  });
-  const { data: npcs = [] } = useQuery<NPC[]>({
-    queryKey: ['/api/data/npcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/npcs"); if (!r.ok) throw new Error("Failed to load NPCs"); return r.json(); },
-  });
-  const { data: pcs = [] } = useQuery<PC[]>({
-    queryKey: ['/api/data/pcs'],
-    queryFn: async () => { const r = await authFetch("/api/data/pcs"); if (!r.ok) throw new Error("Failed to load PCs"); return r.json(); },
-  });
+  const { data: allDeities = [], isPending: loading } = useRecords<Deity>("/api/data/deities");
+  const { data: recaps = [] } = useRecords<SessionRecap>("/api/data/session-recaps");
+  const { data: quests = [] } = useRecords<Quest>("/api/data/quests");
+  const { data: npcs = [] } = useRecords<NPC>("/api/data/npcs");
+  const { data: pcs = [] } = useRecords<PC>("/api/data/pcs");
 
   const deity = useMemo(() => allDeities.find(d => String(d.id) === id) ?? null, [allDeities, id]);
   const notFound = !loading && !deity;
@@ -61,20 +46,9 @@ export default function DeityDetailPage() {
   useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const handleSave = async (data: Partial<Deity>) => {
-    setError(null);
-    try {
-      const res = await authFetch("/api/data/deities", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/deities'] });
-      setShowEditForm(false);
-      setEditingDeity({});
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    if (!(await actions.save(data))) return;
+    setShowEditForm(false);
+    setEditingDeity({});
   };
 
   const handleDelete = () => {
@@ -83,31 +57,14 @@ export default function DeityDetailPage() {
       message: "Are you sure you want to delete this deity?",
       onConfirm: async () => {
         setConfirmState(null);
-        try {
-          const res = await authFetch(`/api/data/deities?id=${deity.id}`, { method: "DELETE" });
-          if (!res.ok) throw new Error(await res.text());
-          router.push("/campaign/deities");
-        } catch (e) {
-          setError(toErrorMessage(e));
-        }
+        if (await actions.remove(deity.id)) router.push("/campaign/deities");
       },
     });
   };
 
   const handleUpdateNotes = async (notes: UserNote[]) => {
     if (!deity) return;
-    setError(null);
-    try {
-      const res = await authFetch("/api/data/deities", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: deity.id, notes }),
-      });
-      if (res.ok) await queryClient.invalidateQueries({ queryKey: ['/api/data/deities'] });
-      else throw new Error(await res.text());
-    } catch (e) {
-      setError(toErrorMessage(e));
-    }
+    await actions.saveNotes(deity.id, notes);
   };
 
   const startEditing = () => {
