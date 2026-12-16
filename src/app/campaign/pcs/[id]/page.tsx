@@ -1,6 +1,6 @@
 "use client";
 
-import { useState,useEffect,useMemo } from "react";
+import { useState,useMemo } from "react";
 import { useParams,useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsDM } from "@/utils/role";
@@ -14,6 +14,7 @@ import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import { DeityList,Allegiances,OfThePerson,CharacterHeader,PortraitPane,PortraitModal } from "./parts";
 import { useRecordActions, useRecords } from "@/hooks/useRecords";
+import { useRevealed } from "@/hooks/useRevealed";
 
 export default function PCDetailPage() {
   const params = useParams();
@@ -21,8 +22,6 @@ export default function PCDetailPage() {
   const router = useRouter();
 
   const [showFullImage, setShowFullImage] = useState(false);
-  const [showGif, setShowGif] = useState(false);
-  const [fadeGif, setFadeGif] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isDM = useIsDM();
@@ -47,21 +46,7 @@ export default function PCDetailPage() {
 
   const selectedImage = safeImageSrc(pc?.image);
   const selectedGif = safeImageSrc(pc?.gif);
-
-  useEffect(() => {
-    if (pc && selectedGif) {
-      setShowGif(false);
-      setFadeGif(false);
-      const timer = setTimeout(() => {
-        setShowGif(true);
-        setTimeout(() => setFadeGif(true), 100);
-      }, 5000);
-      return () => clearTimeout(timer);
-    } else {
-      setShowGif(false);
-      setFadeGif(false);
-    }
-  }, [pc, selectedGif]);
+  const { show: showGif, fade: fadeGif } = useRevealed(selectedGif);
 
   const getFactionName = (factionId: string) => {
     const faction = factionData.find((f) => f.id === factionId);
