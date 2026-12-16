@@ -1,5 +1,6 @@
 "use client";
 
+import type { LinkEntity } from "@/components/EntityLinkPicker";
 import { CheckList } from "@/components/campaign/formFields";
 import NpcFormModal from "@/components/campaign/NpcFormModal";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,7 @@ export function EditNpcModal({ showEditForm, isAdmin, editingNPC, setEditingNPC,
   isAdmin: boolean;
   editingNPC: Partial<NPC>;
   setEditingNPC: Dispatch<SetStateAction<Partial<NPC>>>;
-  linkEntities: ({ id: string; name: string; type: "pc"; url: string; } | { id: string; name: string; type: "faction"; url: string; } | { id: string; name: string; type: "deity"; url: string; })[];
+  linkEntities: LinkEntity[];
   userId: string | undefined;
   error: string;
   setError: Dispatch<SetStateAction<string>>;
@@ -297,7 +298,7 @@ export function PartyNotes({ npc, handleUpdateNPCNotes, userId, isAdmin, linkEnt
   handleUpdateNPCNotes: (updatedNotes: UserNote[]) => Promise<void>;
   userId: string | undefined;
   isAdmin: boolean;
-  linkEntities: ({ id: string; name: string; type: "pc"; url: string; } | { id: string; name: string; type: "faction"; url: string; } | { id: string; name: string; type: "deity"; url: string; })[];
+  linkEntities: LinkEntity[];
 }) {
   return (
     <section className="grim-tome">

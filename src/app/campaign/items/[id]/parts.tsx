@@ -1,5 +1,6 @@
 "use client";
 
+import type { LinkEntity } from "@/components/EntityLinkPicker";
 import ItemFormModal from "@/components/campaign/ItemFormModal";
 import { CheckList } from "@/components/campaign/formFields";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ export function EditItemModal({ showEditForm, isAdmin, editingItem, setEditingIt
   isAdmin: boolean;
   editingItem: Partial<Item>;
   setEditingItem: Dispatch<SetStateAction<Partial<Item>>>;
-  linkEntities: ({ id: string; name: string; type: "npc"; url: string; } | { id: string; name: string; type: "pc"; url: string; } | { id: string; name: string; type: "location"; url: string; })[];
+  linkEntities: LinkEntity[];
   error: string;
   setError: Dispatch<SetStateAction<string>>;
   handleSave: (data: Partial<Item>) => Promise<void>;
@@ -243,7 +244,7 @@ export function PartyNotes({ item, handleUpdateNotes, userId, isAdmin, linkEntit
   handleUpdateNotes: (notes: UserNote[]) => Promise<void>;
   userId: string | undefined;
   isAdmin: boolean;
-  linkEntities: ({ id: string; name: string; type: "npc"; url: string; } | { id: string; name: string; type: "pc"; url: string; } | { id: string; name: string; type: "location"; url: string; })[];
+  linkEntities: LinkEntity[];
 }) {
   return (
     <section className="grim-tome">

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LinkEntity } from "@/components/EntityLinkPicker";
 import DeityFormModal from "@/components/campaign/DeityFormModal";
 import { CheckList,ModalInput,ModalMarkdown } from "@/components/campaign/formFields";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ export function EditDeityModal({ showEditForm, isAdmin, editingDeity, setEditing
   isAdmin: boolean;
   editingDeity: Partial<Deity>;
   setEditingDeity: Dispatch<SetStateAction<Partial<Deity>>>;
-  linkEntities: ({ id: string; name: string; type: "npc"; url: string; } | { id: string; name: string; type: "pc"; url: string; } | { id: string; name: string; type: "quest"; url: string; })[];
+  linkEntities: LinkEntity[];
   error: string | null;
   setError: Dispatch<SetStateAction<string | null>>;
   handleSave: (data: Partial<Deity>) => Promise<void>;
@@ -282,7 +283,7 @@ export function PartyNotes({ deity, handleUpdateNotes, userId, isAdmin, linkEnti
   handleUpdateNotes: (notes: UserNote[]) => Promise<void>;
   userId: string | undefined;
   isAdmin: boolean;
-  linkEntities: ({ id: string; name: string; type: "npc"; url: string; } | { id: string; name: string; type: "pc"; url: string; } | { id: string; name: string; type: "quest"; url: string; })[];
+  linkEntities: LinkEntity[];
 }) {
   return (
     <section className="grim-tome">
