@@ -1,39 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
-import { withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
+import { parseJsonArray, readRoute, editRoute, readSingleton, upsertSingleton } from '@/lib/apiHelpers';
 
 const TABLE = 'next_session';
 
 export async function GET(request?: NextRequest) {
-  const authResult = await verifyRequestAuth(request);
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
-    const db = getDb();
-    const res = await db.execute(`SELECT * FROM ${TABLE} LIMIT 1`);
-    if (res.rows.length === 0) return NextResponse.json({});
-    const r: Record<string, unknown> = res.rows[0];
-    const data = {
-      date: r.date ?? '',
-      agenda: r.agenda ?? '',
-      reminders: parseJsonArray(r.reminders),
-      currentGameDate: r.currentGameDate ?? '',
-      location: r.location ?? undefined,
-      notes: r.notes ?? undefined,
-      lastUpdated: r.lastUpdated ?? undefined,
-      isSkipped: !!r.isSkipped,
-      skipReason: r.skipReason ?? undefined,
-    };
-    return NextResponse.json(data);
-  }, 'Error reading Next Session file:', 'Failed to load Next Session data');
+  return readRoute(request, 'Error reading Next Session file:', 'Failed to load Next Session data', async () => {
+    return readSingleton(getDb(), TABLE, (r) => {
+      const data = {
+        date: r.date ?? '',
+        agenda: r.agenda ?? '',
+        reminders: parseJsonArray(r.reminders),
+        currentGameDate: r.currentGameDate ?? '',
+        location: r.location ?? undefined,
+        notes: r.notes ?? undefined,
+        lastUpdated: r.lastUpdated ?? undefined,
+        isSkipped: !!r.isSkipped,
+        skipReason: r.skipReason ?? undefined,
+      };
+      return data;
+    });
+  });
 }
 
 export async function PUT(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error updating Next Session:', 'Failed to update Next Session', async () => {
     const db = getDb();
     const body = await request.json();
     const payload = {
@@ -47,21 +38,7 @@ export async function PUT(request: NextRequest) {
       isSkipped: body.isSkipped ? 1 : 0,
       skipReason: body.skipReason ?? null,
     };
-    await db.execute({
-      sql: `INSERT INTO ${TABLE} (id,date,agenda,reminders,currentGameDate,location,notes,lastUpdated,isSkipped,skipReason)
-                VALUES (1,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(id) DO UPDATE SET
-                  date=excluded.date,
-                  agenda=excluded.agenda,
-                  reminders=excluded.reminders,
-                  currentGameDate=excluded.currentGameDate,
-                  location=excluded.location,
-                  notes=excluded.notes,
-                  lastUpdated=excluded.lastUpdated,
-                  isSkipped=excluded.isSkipped,
-                  skipReason=excluded.skipReason`,
-      args: [payload.date, payload.agenda, payload.reminders, payload.currentGameDate, payload.location, payload.notes, payload.lastUpdated, payload.isSkipped, payload.skipReason]
-    });
+    await upsertSingleton(db, TABLE, payload);
     return NextResponse.json({ success: true, data: body });
-  }, 'Error updating Next Session:', 'Failed to update Next Session');
+  });
 }

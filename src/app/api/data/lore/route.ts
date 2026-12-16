@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
 import { sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, notFound, readRoute, editRoute, deleteHandler, deleteRow } from '@/lib/apiHelpers';
 
 interface LoreEntry { id: string; title: string; category?: string; content: string; hidden?: boolean; gm_notes?: string }
 const TABLE = 'lore';
 
 export async function GET(request?: NextRequest) {
-  const authResult = await verifyRequestAuth(request);
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return readRoute(request, 'Error reading Lore:', 'Failed to load Lore', async (role) => {
     const db = getDb();
     const res = await db.execute(`SELECT * FROM ${TABLE}`);
     const data = res.rows.map((r: Record<string, unknown>) => ({
@@ -22,15 +18,12 @@ export async function GET(request?: NextRequest) {
       hidden: !!r.hidden,
       gm_notes: sanitizeOptionalText(r.gm_notes),
     }));
-    return NextResponse.json(filterForRole(data, authResult.user?.role ?? null));
-  }, 'Error reading Lore:', 'Failed to load Lore');
+    return NextResponse.json(filterForRole(data, role));
+  });
 }
 
 export async function POST(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error creating Lore entry:', 'Failed to create Lore entry', async () => {
     const db = getDb();
     const e = await request.json();
     const res = await db.execute({
@@ -39,14 +32,11 @@ export async function POST(request: NextRequest) {
     });
     const newId = Number(res.lastInsertRowid ?? 0);
     return NextResponse.json({ success: true, data: { ...e, id: String(newId) } });
-  }, 'Error creating Lore entry:', 'Failed to create Lore entry');
+  });
 }
 
 export async function PUT(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error updating Lore entry:', 'Failed to update Lore entry', async () => {
     const db = getDb();
     const e: LoreEntry = await request.json();
     const res = await db.execute({
@@ -55,20 +45,13 @@ export async function PUT(request: NextRequest) {
     });
     if ((res.rowsAffected ?? 0) === 0) return notFound('Lore entry not found');
     return NextResponse.json({ success: true, data: e });
-  }, 'Error updating Lore entry:', 'Failed to update Lore entry');
+  });
 }
 
-export async function DELETE(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
-    const db = getDb();
-    const { searchParams } = new URL(request.url);
-    const idResult = requireId(searchParams, 'Lore entry ID is required');
-    if ('error' in idResult) return idResult.error;
-    const res = await db.execute({ sql: `DELETE FROM ${TABLE} WHERE id=?`, args: [Number(idResult.id)] });
-    if ((res.rowsAffected ?? 0) === 0) return notFound('Lore entry not found');
-    return NextResponse.json({ success: true });
-  }, 'Error deleting Lore entry:', 'Failed to delete Lore entry');
-}
+export const DELETE = deleteHandler({
+  idRequiredMessage: 'Lore entry ID is required',
+  notFoundMessage: 'Lore entry not found',
+  logLabel: 'Error deleting Lore entry:',
+  failureMessage: 'Failed to delete Lore entry',
+  remove: (db, id) => deleteRow(db, TABLE, Number(id)),
+});

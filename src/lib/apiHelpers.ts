@@ -84,6 +84,136 @@ export async function withErrorHandling<T>(
   }
 }
 
+type Db = ReturnType<typeof getDb>;
+type Transaction = Awaited<ReturnType<Db['transaction']>>;
+type SqlValue = string | number | null;
+
+const EDITOR_ROLES: Array<'admin' | 'dm'> = ['admin', 'dm'];
+
+/** GET shape: any signed-in user; the handler gets the role so it can filter what it returns. */
+export async function readRoute(
+  request: NextRequest | undefined,
+  logLabel: string,
+  failureMessage: string,
+  handler: (role: ServerUserRole) => Promise<NextResponse>
+): Promise<NextResponse> {
+  const authResult = await verifyRequestAuth(request);
+  if ('errorResponse' in authResult) return authResult.errorResponse;
+  return withErrorHandling(() => handler(authResult.user?.role ?? null), logLabel, failureMessage);
+}
+
+/** POST/PUT/DELETE shape: admin and DM only. */
+export async function editRoute(
+  request: NextRequest,
+  logLabel: string,
+  failureMessage: string,
+  handler: () => Promise<NextResponse>
+): Promise<NextResponse> {
+  const authResult = await verifyRequestAuth(request, { allowedRoles: EDITOR_ROLES });
+  if ('errorResponse' in authResult) return authResult.errorResponse;
+  return withErrorHandling(handler, logLabel, failureMessage);
+}
+
+interface DeleteConfig {
+  idRequiredMessage: string;
+  notFoundMessage: string;
+  logLabel: string;
+  failureMessage: string;
+  /** Removes the row and anything linked to it; resolves false when the row did not exist. */
+  remove: (db: Db, id: string) => Promise<boolean>;
+}
+
+export function deleteHandler(config: DeleteConfig) {
+  return async function DELETE(request: NextRequest) {
+    return editRoute(request, config.logLabel, config.failureMessage, async () => {
+      const idResult = requireId(new URL(request.url).searchParams, config.idRequiredMessage);
+      if ('error' in idResult) return idResult.error;
+      if (!(await config.remove(getDb(), idResult.id))) return notFound(config.notFoundMessage);
+      return NextResponse.json({ success: true });
+    });
+  };
+}
+
+/** Deletes one row by id; false when no row matched. */
+export async function deleteRow(db: Db, table: string, id: SqlValue): Promise<boolean> {
+  const res = await db.execute({ sql: `DELETE FROM ${table} WHERE id=?`, args: [id] });
+  return (res.rowsAffected ?? 0) > 0;
+}
+
+/** Deletes a row and its link rows in one write batch; false when the row did not exist. */
+export async function deleteWithLinks(
+  db: Db,
+  table: string,
+  id: number,
+  links: Array<[table: string, column: string]>
+): Promise<boolean> {
+  const results = await db.batch([
+    ...links.map(([linkTable, column]) => ({ sql: `DELETE FROM ${linkTable} WHERE ${column}=?`, args: [id] })),
+    { sql: `DELETE FROM ${table} WHERE id=?`, args: [id] },
+  ], 'write');
+  return (results[links.length].rowsAffected ?? 0) > 0;
+}
+
+/** Rewrites every link set belonging to one owner row: all deletes first, then the inserts. */
+export async function replaceLinks(
+  db: Db,
+  ownerColumn: string,
+  ownerId: number,
+  links: Array<[table: string, column: string, values: SqlValue[]]>
+): Promise<void> {
+  await db.batch([
+    ...links.map(([table]) => ({ sql: `DELETE FROM ${table} WHERE ${ownerColumn}=?`, args: [ownerId] as SqlValue[] })),
+    ...links.flatMap(([table, column, values]) => values.map((value) => ({
+      sql: `INSERT OR IGNORE INTO ${table} (${ownerColumn}, ${column}) VALUES (?,?)`,
+      args: [ownerId, value] as SqlValue[],
+    }))),
+  ], 'write');
+}
+
+/** Groups a link table's rows into owner id -> linked ids. */
+export function groupIds(rows: unknown[], keyColumn: string, valueColumn: string): Map<string, string[]> {
+  const grouped = new Map<string, string[]>();
+  for (const row of rows as Record<string, unknown>[]) {
+    const key = String(row[keyColumn]);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key)!.push(String(row[valueColumn]));
+  }
+  return grouped;
+}
+
+/** Runs `work` in a write transaction: commits when it resolves true, rolls back otherwise. */
+export async function inTransaction(db: Db, work: (tx: Transaction) => Promise<boolean>): Promise<boolean> {
+  const tx = await db.transaction('write');
+  try {
+    const keep = await work(tx);
+    if (keep) await tx.commit();
+    else await tx.rollback();
+    return keep;
+  } catch (error) {
+    await tx.rollback();
+    throw error;
+  }
+}
+
+/** The first row of a single-row settings table, shaped for the client; {} before it exists. */
+export async function readSingleton(
+  db: Db,
+  table: string,
+  shape: (row: Record<string, unknown>) => unknown
+): Promise<NextResponse> {
+  const res = await db.execute(`SELECT * FROM ${table} LIMIT 1`);
+  if (res.rows.length === 0) return NextResponse.json({});
+  return NextResponse.json(shape(res.rows[0] as Record<string, unknown>));
+}
+
+export async function upsertSingleton(db: Db, table: string, values: Record<string, SqlValue>): Promise<void> {
+  const columns = Object.keys(values);
+  await db.execute({
+    sql: `INSERT INTO ${table} (id,${columns.join(',')}) VALUES (1,${columns.map(() => '?').join(',')}) ON CONFLICT(id) DO UPDATE SET ${columns.map((c) => `${c}=excluded.${c}`).join(',')}`,
+    args: Object.values(values),
+  });
+}
+
 interface NotesPatchConfig {
   table: string;
   idRequiredMessage: string;

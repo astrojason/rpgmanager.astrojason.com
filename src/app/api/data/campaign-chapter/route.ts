@@ -1,33 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
-import { withErrorHandling } from '@/lib/apiHelpers';
+import { readRoute, editRoute, readSingleton, upsertSingleton } from '@/lib/apiHelpers';
 
 const TABLE = 'campaign_chapter';
 
 export async function GET(request?: NextRequest) {
-  const authResult = await verifyRequestAuth(request);
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
-    const db = getDb();
-    const res = await db.execute(`SELECT * FROM ${TABLE} LIMIT 1`);
-    if (res.rows.length === 0) return NextResponse.json({});
-    const r: Record<string, unknown> = res.rows[0];
-    const data = {
-      title: r.title ?? '',
-      arc: r.arc ?? '',
-      lastUpdated: r.lastUpdated ?? undefined,
-    };
-    return NextResponse.json(data);
-  }, 'Error reading Campaign Chapter:', 'Failed to load Campaign Chapter data');
+  return readRoute(request, 'Error reading Campaign Chapter:', 'Failed to load Campaign Chapter data', async () => {
+    return readSingleton(getDb(), TABLE, (r) => {
+      const data = {
+        title: r.title ?? '',
+        arc: r.arc ?? '',
+        lastUpdated: r.lastUpdated ?? undefined,
+      };
+      return data;
+    });
+  });
 }
 
 export async function PUT(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error updating Campaign Chapter:', 'Failed to update Campaign Chapter', async () => {
     const db = getDb();
     const body = await request.json();
     const payload = {
@@ -35,15 +26,7 @@ export async function PUT(request: NextRequest) {
       arc: body.arc ?? null,
       lastUpdated: body.lastUpdated ?? null,
     };
-    await db.execute({
-      sql: `INSERT INTO ${TABLE} (id,title,arc,lastUpdated)
-                VALUES (1,?,?,?)
-                ON CONFLICT(id) DO UPDATE SET
-                  title=excluded.title,
-                  arc=excluded.arc,
-                  lastUpdated=excluded.lastUpdated`,
-      args: [payload.title, payload.arc, payload.lastUpdated],
-    });
+    await upsertSingleton(db, TABLE, payload);
     return NextResponse.json({ success: true, data: body });
-  }, 'Error updating Campaign Chapter:', 'Failed to update Campaign Chapter');
+  });
 }

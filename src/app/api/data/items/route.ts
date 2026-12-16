@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Item } from '@/types/interfaces';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
 import { sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
+import { filterForRole, notFound, notesPatchHandler, parseJsonArray, readRoute, editRoute, deleteHandler, deleteWithLinks, replaceLinks, groupIds } from '@/lib/apiHelpers';
 
 const TABLE = 'items';
 
@@ -33,28 +32,16 @@ function rowToItem(
     };
 }
 
-async function replaceItemTags(
-    db: ReturnType<typeof getDb>,
-    itemId: number,
-    npcs: string[],
-    pcs: string[],
-    locations: string[],
-) {
-    await db.batch([
-        { sql: `DELETE FROM item_npcs WHERE item_id=?`, args: [itemId] },
-        { sql: `DELETE FROM item_pcs WHERE item_id=?`, args: [itemId] },
-        { sql: `DELETE FROM item_locations WHERE item_id=?`, args: [itemId] },
-        ...npcs.map(id => ({ sql: `INSERT OR IGNORE INTO item_npcs (item_id, npc_id) VALUES (?,?)`, args: [itemId, Number(id)]  as (string | number | null)[] })),
-        ...pcs.map(id => ({ sql: `INSERT OR IGNORE INTO item_pcs (item_id, pc_id) VALUES (?,?)`, args: [itemId, Number(id)]  as (string | number | null)[] })),
-        ...locations.map(id => ({ sql: `INSERT OR IGNORE INTO item_locations (item_id, location_id) VALUES (?,?)`, args: [itemId, id]  as (string | number | null)[] })),
-    ], "write");
+function replaceItemTags(db: ReturnType<typeof getDb>, itemId: number, npcs: string[], pcs: string[], locations: string[]) {
+    return replaceLinks(db, 'item_id', itemId, [
+        ['item_npcs', 'npc_id', npcs.map(Number)],
+        ['item_pcs', 'pc_id', pcs.map(Number)],
+        ['item_locations', 'location_id', locations],
+    ]);
 }
 
 export async function GET(request?: NextRequest) {
-    const authResult = await verifyRequestAuth(request);
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
+    return readRoute(request, 'Error loading items:', 'Failed to load items', async (role) => {
         const db = getDb();
         const [res, npcRows, pcRows, locRows, recapRows] = await db.batch([
             `SELECT * FROM ${TABLE}`,
@@ -64,30 +51,10 @@ export async function GET(request?: NextRequest) {
             `SELECT item_id, recap_id FROM recap_items`,
         ], "read");
 
-        const npcMap = new Map<string, string[]>();
-        for (const r of npcRows.rows as Record<string, unknown>[]) {
-            const k = String(r.item_id);
-            if (!npcMap.has(k)) npcMap.set(k, []);
-            npcMap.get(k)!.push(String(r.npc_id));
-        }
-        const pcMap = new Map<string, string[]>();
-        for (const r of pcRows.rows as Record<string, unknown>[]) {
-            const k = String(r.item_id);
-            if (!pcMap.has(k)) pcMap.set(k, []);
-            pcMap.get(k)!.push(String(r.pc_id));
-        }
-        const locMap = new Map<string, string[]>();
-        for (const r of locRows.rows as Record<string, unknown>[]) {
-            const k = String(r.item_id);
-            if (!locMap.has(k)) locMap.set(k, []);
-            locMap.get(k)!.push(String(r.location_id));
-        }
-        const recapMap = new Map<string, string[]>();
-        for (const r of recapRows.rows as Record<string, unknown>[]) {
-            const k = String(r.item_id);
-            if (!recapMap.has(k)) recapMap.set(k, []);
-            recapMap.get(k)!.push(String(r.recap_id));
-        }
+        const npcMap = groupIds(npcRows.rows, 'item_id', 'npc_id');
+        const pcMap = groupIds(pcRows.rows, 'item_id', 'pc_id');
+        const locMap = groupIds(locRows.rows, 'item_id', 'location_id');
+        const recapMap = groupIds(recapRows.rows, 'item_id', 'recap_id');
         const items: Item[] = (res.rows as Record<string, unknown>[]).map((row) => {
             const id = String(row.id);
             return rowToItem(
@@ -98,15 +65,12 @@ export async function GET(request?: NextRequest) {
                 recapMap.get(id) ?? [],
             );
         });
-        return NextResponse.json(filterForRole(items, authResult.user?.role ?? null));
-    }, 'Error loading items:', 'Failed to load items');
+        return NextResponse.json(filterForRole(items, role));
+    });
 }
 
 export async function POST(request: NextRequest) {
-    const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
+    return editRoute(request, 'Error creating item:', 'Failed to create item', async () => {
         const db = getDb();
         const body: Item = await request.json();
         const tx = await db.transaction('write');
@@ -134,14 +98,11 @@ export async function POST(request: NextRequest) {
             await tx.rollback();
             throw e;
         }
-    }, 'Error creating item:', 'Failed to create item');
+    });
 }
 
 export async function PUT(request: NextRequest) {
-    const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
+    return editRoute(request, 'Error updating item:', 'Failed to update item', async () => {
         const db = getDb();
         const body: Item = await request.json();
         const idNum = Number(body.id);
@@ -166,7 +127,7 @@ export async function PUT(request: NextRequest) {
         }
         await replaceItemTags(db, idNum, body.tagged_npcs ?? [], body.tagged_pcs ?? [], body.tagged_locations ?? []);
         return NextResponse.json({ success: true, data: body });
-    }, 'Error updating item:', 'Failed to update item');
+    });
 }
 
 export const PATCH = notesPatchHandler({
@@ -177,26 +138,15 @@ export const PATCH = notesPatchHandler({
     logLabel: 'Error updating item notes:',
 });
 
-export async function DELETE(request: NextRequest) {
-    const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
-        const db = getDb();
-        const { searchParams } = new URL(request.url);
-        const idResult = requireId(searchParams, 'Item ID is required');
-        if ('error' in idResult) return idResult.error;
-        const idNum = Number(idResult.id);
-        const results = await db.batch([
-            { sql: `DELETE FROM item_npcs WHERE item_id=?`, args: [idNum] },
-            { sql: `DELETE FROM item_pcs WHERE item_id=?`, args: [idNum] },
-            { sql: `DELETE FROM item_locations WHERE item_id=?`, args: [idNum] },
-            { sql: `DELETE FROM recap_items WHERE item_id=?`, args: [idNum] },
-            { sql: `DELETE FROM ${TABLE} WHERE id=?`, args: [idNum] },
-        ], "write");
-        if ((results[4].rowsAffected ?? 0) === 0) {
-            return notFound('Item not found');
-        }
-        return NextResponse.json({ success: true });
-    }, 'Error deleting item:', 'Failed to delete item');
-}
+export const DELETE = deleteHandler({
+  idRequiredMessage: 'Item ID is required',
+  notFoundMessage: 'Item not found',
+  logLabel: 'Error deleting item:',
+  failureMessage: 'Failed to delete item',
+  remove: (db, id) => deleteWithLinks(db, TABLE, Number(id), [
+    ['item_npcs', 'item_id'],
+    ['item_pcs', 'item_id'],
+    ['item_locations', 'item_id'],
+    ['recap_items', 'item_id'],
+  ]),
+});

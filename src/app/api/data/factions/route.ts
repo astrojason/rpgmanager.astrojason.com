@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Faction } from '@/types/interfaces';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
 import { safeImageSrc, sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, notesPatchHandler, requireId, safeJsonParse, withErrorHandling } from '@/lib/apiHelpers';
+import { filterForRole, notFound, notesPatchHandler, safeJsonParse, readRoute, editRoute, deleteHandler, deleteRow } from '@/lib/apiHelpers';
 
 const TABLE = 'factions';
 
 export async function GET(request?: NextRequest) {
-  const authResult = await verifyRequestAuth(request);
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return readRoute(request, 'Error reading Factions file:', 'Failed to load Factions', async (role) => {
     const db = getDb();
     const res = await db.execute(`SELECT * FROM ${TABLE}`);
     const data = res.rows.map((r: Record<string, unknown>) => ({
@@ -30,15 +26,12 @@ export async function GET(request?: NextRequest) {
       gm_notes: sanitizeOptionalText(r.gm_notes),
       notes: safeJsonParse(r.notes, []),
     } as Faction));
-    return NextResponse.json(filterForRole(data, authResult.user?.role ?? null));
-  }, 'Error reading Factions file:', 'Failed to load Factions');
+    return NextResponse.json(filterForRole(data, role));
+  });
 }
 
 export async function POST(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error creating Faction:', 'Failed to create Faction', async () => {
     const db = getDb();
     const f: Faction = await request.json();
     const res = await db.execute({
@@ -50,14 +43,11 @@ export async function POST(request: NextRequest) {
     });
     const newId = Number(res.lastInsertRowid ?? 0);
     return NextResponse.json({ success: true, data: { ...f, id: String(newId) } });
-  }, 'Error creating Faction:', 'Failed to create Faction');
+  });
 }
 
 export async function PUT(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error updating Faction:', 'Failed to update Faction', async () => {
     const db = getDb();
     const f: Faction = await request.json();
     const res = await db.execute({
@@ -69,7 +59,7 @@ export async function PUT(request: NextRequest) {
     });
     if ((res.rowsAffected ?? 0) === 0) return notFound('Faction not found');
     return NextResponse.json({ success: true, data: f });
-  }, 'Error updating Faction:', 'Failed to update Faction');
+  });
 }
 
 export const PATCH = notesPatchHandler({
@@ -81,17 +71,10 @@ export const PATCH = notesPatchHandler({
   idType: 'string',
 });
 
-export async function DELETE(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
-    const db = getDb();
-    const { searchParams } = new URL(request.url);
-    const idResult = requireId(searchParams, 'Faction ID is required');
-    if ('error' in idResult) return idResult.error;
-    const res = await db.execute({ sql: `DELETE FROM ${TABLE} WHERE id=?`, args: [idResult.id] });
-    if ((res.rowsAffected ?? 0) === 0) return notFound('Faction not found');
-    return NextResponse.json({ success: true });
-  }, 'Error deleting Faction:', 'Failed to delete Faction');
-}
+export const DELETE = deleteHandler({
+  idRequiredMessage: 'Faction ID is required',
+  notFoundMessage: 'Faction not found',
+  logLabel: 'Error deleting Faction:',
+  failureMessage: 'Failed to delete Faction',
+  remove: (db, id) => deleteRow(db, TABLE, id),
+});

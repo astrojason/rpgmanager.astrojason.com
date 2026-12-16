@@ -1,39 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { SessionRecap } from '@/types/interfaces';
-import { verifyRequestAuth } from '@/lib/apiAuth';
-import { notFound, notesPatchHandler, parseJsonArray, requireId, withErrorHandling } from '@/lib/apiHelpers';
+import { notFound, notesPatchHandler, parseJsonArray, readRoute, editRoute, deleteHandler, deleteWithLinks, replaceLinks, groupIds } from '@/lib/apiHelpers';
 
-async function replaceTagsForRecap(
+function replaceTagsForRecap(
     db: ReturnType<typeof getDb>,
     recapId: string | number,
     npcs: string[], locations: string[], quests: string[], items: string[],
     factions: string[] = [], deities: string[] = []
 ) {
-    const id = Number(recapId);
-    await db.batch([
-        { sql: `DELETE FROM recap_npcs WHERE recap_id=?`, args: [id] },
-        { sql: `DELETE FROM recap_locations WHERE recap_id=?`, args: [id] },
-        { sql: `DELETE FROM recap_quests WHERE recap_id=?`, args: [id] },
-        { sql: `DELETE FROM recap_items WHERE recap_id=?`, args: [id] },
-        { sql: `DELETE FROM recap_factions WHERE recap_id=?`, args: [id] },
-        { sql: `DELETE FROM recap_deities WHERE recap_id=?`, args: [id] },
-        ...npcs.map(npcId => ({ sql: `INSERT OR IGNORE INTO recap_npcs (recap_id, npc_id) VALUES (?,?)`, args: [id, Number(npcId)]  as (string | number | null)[] })),
-        ...locations.map(locId => ({ sql: `INSERT OR IGNORE INTO recap_locations (recap_id, location_id) VALUES (?,?)`, args: [id, locId]  as (string | number | null)[] })),
-        ...quests.map(questId => ({ sql: `INSERT OR IGNORE INTO recap_quests (recap_id, quest_id) VALUES (?,?)`, args: [id, Number(questId)]  as (string | number | null)[] })),
-        ...items.map(itemId => ({ sql: `INSERT OR IGNORE INTO recap_items (recap_id, item_id) VALUES (?,?)`, args: [id, Number(itemId)]  as (string | number | null)[] })),
-        ...factions.map(factionId => ({ sql: `INSERT OR IGNORE INTO recap_factions (recap_id, faction_id) VALUES (?,?)`, args: [id, factionId]  as (string | number | null)[] })),
-        ...deities.map(deityId => ({ sql: `INSERT OR IGNORE INTO recap_deities (recap_id, deity_id) VALUES (?,?)`, args: [id, Number(deityId)]  as (string | number | null)[] })),
-    ], "write");
+    return replaceLinks(db, 'recap_id', Number(recapId), [
+        ['recap_npcs', 'npc_id', npcs.map(Number)],
+        ['recap_locations', 'location_id', locations],
+        ['recap_quests', 'quest_id', quests.map(Number)],
+        ['recap_items', 'item_id', items.map(Number)],
+        ['recap_factions', 'faction_id', factions],
+        ['recap_deities', 'deity_id', deities.map(Number)],
+    ]);
 }
 
 const TABLE = 'session_recaps';
 
 export async function GET(request?: NextRequest) {
-    const authResult = await verifyRequestAuth(request);
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
+    return readRoute(request, 'Error reading Session Recaps file:', 'Failed to load Session Recaps', async () => {
         const db = getDb();
         const [res, npcRows, locRows, questRows, itemRows, factionRows, deityRows] = await db.batch([
             `SELECT * FROM ${TABLE}`,
@@ -45,22 +34,12 @@ export async function GET(request?: NextRequest) {
             `SELECT recap_id, deity_id FROM recap_deities`,
         ], "read");
 
-        function buildMap(rows: Record<string, unknown>[], keyCol: string, valCol: string): Map<string, string[]> {
-            const m = new Map<string, string[]>();
-            for (const r of rows) {
-                const key = String(r[keyCol]);
-                if (!m.has(key)) m.set(key, []);
-                m.get(key)!.push(String(r[valCol]));
-            }
-            return m;
-        }
-
-        const npcMap = buildMap(npcRows.rows as Record<string, unknown>[], 'recap_id', 'npc_id');
-        const locMap = buildMap(locRows.rows as Record<string, unknown>[], 'recap_id', 'location_id');
-        const questMap = buildMap(questRows.rows as Record<string, unknown>[], 'recap_id', 'quest_id');
-        const itemMap = buildMap(itemRows.rows as Record<string, unknown>[], 'recap_id', 'item_id');
-        const factionMap = buildMap(factionRows.rows as Record<string, unknown>[], 'recap_id', 'faction_id');
-        const deityMap = buildMap(deityRows.rows as Record<string, unknown>[], 'recap_id', 'deity_id');
+        const npcMap = groupIds(npcRows.rows, 'recap_id', 'npc_id');
+        const locMap = groupIds(locRows.rows, 'recap_id', 'location_id');
+        const questMap = groupIds(questRows.rows, 'recap_id', 'quest_id');
+        const itemMap = groupIds(itemRows.rows, 'recap_id', 'item_id');
+        const factionMap = groupIds(factionRows.rows, 'recap_id', 'faction_id');
+        const deityMap = groupIds(deityRows.rows, 'recap_id', 'deity_id');
 
         const data: SessionRecap[] = res.rows.map((r: Record<string, unknown>) => {
             const id = String(r.id);
@@ -81,14 +60,11 @@ export async function GET(request?: NextRequest) {
             };
         });
         return NextResponse.json(data);
-    }, 'Error reading Session Recaps file:', 'Failed to load Session Recaps');
+    });
 }
 
 export async function POST(request: NextRequest) {
-    const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
+    return editRoute(request, 'Error creating Session Recap:', 'Failed to create Session Recap', async () => {
         const db = getDb();
         const newRecap: SessionRecap = await request.json();
         if (!Array.isArray(newRecap.notes)) newRecap.notes = [];
@@ -96,21 +72,18 @@ export async function POST(request: NextRequest) {
         const newId = Number(res.lastInsertRowid ?? 0);
         await replaceTagsForRecap(db, newId, newRecap.tagged_npcs ?? [], newRecap.tagged_locations ?? [], newRecap.tagged_quests ?? [], newRecap.tagged_items ?? [], newRecap.tagged_factions ?? [], newRecap.tagged_deities ?? []);
         return NextResponse.json({ success: true, data: { ...newRecap, id: String(newId) } });
-    }, 'Error creating Session Recap:', 'Failed to create Session Recap');
+    });
 }
 
 export async function PUT(request: NextRequest) {
-    const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
+    return editRoute(request, 'Error updating Session Recap:', 'Failed to update Session Recap', async () => {
         const db = getDb();
         const updatedRecap: SessionRecap = await request.json();
         const res = await db.execute({ sql: `UPDATE ${TABLE} SET date=?,title=?,recap=?,author=?,notes=?,session_number=COALESCE(?,session_number) WHERE id=?`, args: [updatedRecap.date, updatedRecap.title, updatedRecap.recap, updatedRecap.author || null, JSON.stringify(updatedRecap.notes ?? []), typeof updatedRecap.session_number === 'number' ? updatedRecap.session_number : null, Number(updatedRecap.id)] });
         if ((res.rowsAffected ?? 0) === 0) return notFound('Session Recap not found');
         await replaceTagsForRecap(db, updatedRecap.id!, updatedRecap.tagged_npcs ?? [], updatedRecap.tagged_locations ?? [], updatedRecap.tagged_quests ?? [], updatedRecap.tagged_items ?? [], updatedRecap.tagged_factions ?? [], updatedRecap.tagged_deities ?? []);
         return NextResponse.json({ success: true, data: updatedRecap });
-    }, 'Error updating Session Recap:', 'Failed to update Session Recap');
+    });
 }
 
 export const PATCH = notesPatchHandler({
@@ -121,26 +94,17 @@ export const PATCH = notesPatchHandler({
     logLabel: 'Error updating recap notes:',
 });
 
-export async function DELETE(request: NextRequest) {
-    const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-    if ('errorResponse' in authResult) return authResult.errorResponse;
-
-    return withErrorHandling(async () => {
-        const db = getDb();
-        const { searchParams } = new URL(request.url);
-        const idResult = requireId(searchParams, 'ID is required');
-        if ('error' in idResult) return idResult.error;
-        const idNum = Number(idResult.id);
-        const results = await db.batch([
-            { sql: `DELETE FROM recap_npcs WHERE recap_id=?`, args: [idNum] },
-            { sql: `DELETE FROM recap_locations WHERE recap_id=?`, args: [idNum] },
-            { sql: `DELETE FROM recap_quests WHERE recap_id=?`, args: [idNum] },
-            { sql: `DELETE FROM recap_items WHERE recap_id=?`, args: [idNum] },
-            { sql: `DELETE FROM recap_factions WHERE recap_id=?`, args: [idNum] },
-            { sql: `DELETE FROM recap_deities WHERE recap_id=?`, args: [idNum] },
-            { sql: `DELETE FROM ${TABLE} WHERE id=?`, args: [idNum] },
-        ], "write");
-        if ((results[6].rowsAffected ?? 0) === 0) return notFound('Session Recap not found');
-        return NextResponse.json({ success: true });
-    }, 'Error deleting Session Recap:', 'Failed to delete Session Recap');
-}
+export const DELETE = deleteHandler({
+  idRequiredMessage: 'ID is required',
+  notFoundMessage: 'Session Recap not found',
+  logLabel: 'Error deleting Session Recap:',
+  failureMessage: 'Failed to delete Session Recap',
+  remove: (db, id) => deleteWithLinks(db, TABLE, Number(id), [
+    ['recap_npcs', 'recap_id'],
+    ['recap_locations', 'recap_id'],
+    ['recap_quests', 'recap_id'],
+    ['recap_items', 'recap_id'],
+    ['recap_factions', 'recap_id'],
+    ['recap_deities', 'recap_id'],
+  ]),
+});

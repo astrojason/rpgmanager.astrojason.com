@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
 import { safeImageSrc, sanitizeOptionalText, sanitizeText } from '@/utils/sanitize';
-import { filterForRole, notFound, notesPatchHandler, requireId, withErrorHandling, parseJsonArray } from '@/lib/apiHelpers';
+import { filterForRole, notFound, notesPatchHandler, parseJsonArray, readRoute, editRoute, deleteHandler, deleteRow } from '@/lib/apiHelpers';
 
 const TABLE = 'locations';
 
 export async function GET(request?: NextRequest) {
-  const authResult = await verifyRequestAuth(request);
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return readRoute(request, 'Error reading Locations file:', 'Failed to load Locations', async (role) => {
     const db = getDb();
     const res = await db.execute(`SELECT * FROM ${TABLE}`);
     const data = res.rows.map((r: Record<string, unknown>) => ({
@@ -29,15 +25,12 @@ export async function GET(request?: NextRequest) {
       notes: parseJsonArray(r.notes),
       locations: r.locations ? parseJsonArray(r.locations) : undefined,
     }));
-    return NextResponse.json(filterForRole(data, authResult.user?.role ?? null));
-  }, 'Error reading Locations file:', 'Failed to load Locations');
+    return NextResponse.json(filterForRole(data, role));
+  });
 }
 
 export async function POST(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error creating Location:', 'Failed to create Location', async () => {
     const db = getDb();
     const l = await request.json();
     const res = await db.execute({
@@ -46,14 +39,11 @@ export async function POST(request: NextRequest) {
     });
     const newId = Number(res.lastInsertRowid ?? 0);
     return NextResponse.json({ success: true, data: { ...l, id: String(newId) } });
-  }, 'Error creating Location:', 'Failed to create Location');
+  });
 }
 
 export async function PUT(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error updating Location:', 'Failed to update Location', async () => {
     const db = getDb();
     const l = await request.json();
     const idNum = Number(l.id);
@@ -63,7 +53,7 @@ export async function PUT(request: NextRequest) {
     });
     if ((res.rowsAffected ?? 0) === 0) return notFound('Location not found');
     return NextResponse.json({ success: true, data: l });
-  }, 'Error updating Location:', 'Failed to update Location');
+  });
 }
 
 export const PATCH = notesPatchHandler({
@@ -74,17 +64,10 @@ export const PATCH = notesPatchHandler({
   logLabel: 'Error updating Location notes:',
 });
 
-export async function DELETE(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
-    const db = getDb();
-    const { searchParams } = new URL(request.url);
-    const idResult = requireId(searchParams, 'Location ID is required');
-    if ('error' in idResult) return idResult.error;
-    const res = await db.execute({ sql: `DELETE FROM ${TABLE} WHERE id=?`, args: [Number(idResult.id)] });
-    if ((res.rowsAffected ?? 0) === 0) return notFound('Location not found');
-    return NextResponse.json({ success: true });
-  }, 'Error deleting Location:', 'Failed to delete Location');
-}
+export const DELETE = deleteHandler({
+  idRequiredMessage: 'Location ID is required',
+  notFoundMessage: 'Location not found',
+  logLabel: 'Error deleting Location:',
+  failureMessage: 'Failed to delete Location',
+  remove: (db, id) => deleteRow(db, TABLE, Number(id)),
+});

@@ -1,39 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
-import { verifyRequestAuth } from '@/lib/apiAuth';
-import { isPrivilegedRole, withErrorHandling, parseJsonArray, safeJsonParse } from '@/lib/apiHelpers';
+import { isPrivilegedRole, safeJsonParse, parseJsonArray, readRoute, editRoute, readSingleton, upsertSingleton } from '@/lib/apiHelpers';
 
 const TABLE = 'calendar';
 
 export async function GET(request?: NextRequest) {
-  const authResult = await verifyRequestAuth(request);
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
-    const db = getDb();
-    const res = await db.execute(`SELECT * FROM ${TABLE} LIMIT 1`);
-    if (res.rows.length === 0) return NextResponse.json({});
-    const r: Record<string, unknown> = res.rows[0];
-    const role = authResult.user?.role ?? null;
-    const events = parseJsonArray<{ dmOnly?: boolean }>(r.events);
-    const data = {
-      name: r.name ?? '',
-      description: r.description ?? '',
-      showIntercalarySeparately: !!r.showIntercalarySeparately,
-      current: { day: Number(r.current_day ?? 0), month: Number(r.current_month ?? 0), year: Number(r.current_year ?? 0) },
-      static: safeJsonParse(r.static, {}),
-      events: isPrivilegedRole(role) ? events : events.filter(e => !e.dmOnly),
-      categories: parseJsonArray(r.categories),
-    };
-    return NextResponse.json(data);
-  }, 'Error reading Calendar file:', 'Failed to load Calendar');
+  return readRoute(request, 'Error reading Calendar file:', 'Failed to load Calendar', async (role) => {
+    return readSingleton(getDb(), TABLE, (r) => {
+      const events = parseJsonArray<{ dmOnly?: boolean }>(r.events);
+      const data = {
+        name: r.name ?? '',
+        description: r.description ?? '',
+        showIntercalarySeparately: !!r.showIntercalarySeparately,
+        current: { day: Number(r.current_day ?? 0), month: Number(r.current_month ?? 0), year: Number(r.current_year ?? 0) },
+        static: safeJsonParse(r.static, {}),
+        events: isPrivilegedRole(role) ? events : events.filter(e => !e.dmOnly),
+        categories: parseJsonArray(r.categories),
+      };
+      return data;
+    });
+  });
 }
 
 export async function PUT(request: NextRequest) {
-  const authResult = await verifyRequestAuth(request, { allowedRoles: ['admin', 'dm'] });
-  if ('errorResponse' in authResult) return authResult.errorResponse;
-
-  return withErrorHandling(async () => {
+  return editRoute(request, 'Error updating Calendar:', 'Failed to update Calendar', async () => {
     const db = getDb();
     const body = await request.json();
     const payload = {
@@ -47,31 +37,7 @@ export async function PUT(request: NextRequest) {
       events: JSON.stringify(body.events ?? []),
       categories: JSON.stringify(body.categories ?? []),
     };
-    await db.execute({
-      sql: `INSERT INTO ${TABLE} (id,name,description,showIntercalarySeparately,current_day,current_month,current_year,static,events,categories)
-                VALUES (1,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(id) DO UPDATE SET
-                  name=excluded.name,
-                  description=excluded.description,
-                  showIntercalarySeparately=excluded.showIntercalarySeparately,
-                  current_day=excluded.current_day,
-                  current_month=excluded.current_month,
-                  current_year=excluded.current_year,
-                  static=excluded.static,
-                  events=excluded.events,
-                  categories=excluded.categories`,
-      args: [
-        payload.name,
-        payload.description,
-        payload.showIntercalarySeparately,
-        payload.current_day,
-        payload.current_month,
-        payload.current_year,
-        payload.static,
-        payload.events,
-        payload.categories,
-      ]
-    });
+    await upsertSingleton(db, TABLE, payload);
     return NextResponse.json({ success: true, data: body });
-  }, 'Error updating Calendar:', 'Failed to update Calendar');
+  });
 }
