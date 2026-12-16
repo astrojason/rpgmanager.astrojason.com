@@ -1,5 +1,7 @@
 "use client";
 
+import ItemFormModal from "@/components/campaign/ItemFormModal";
+import { CheckList } from "@/components/campaign/formFields";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
@@ -7,7 +9,6 @@ import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { useIsDM } from "@/utils/role";
 import { Item, NPC, PC, Location, SessionRecap, UserNote } from "@/types/interfaces";
-import MarkdownEditor from "@/components/MarkdownEditor";
 import { renderMarkdownWithLinks } from "@/utils/markdown";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
@@ -27,7 +28,6 @@ function categoryChipStyle(category: string): { className: string; style?: React
   return { className: "text-grim-gold", style: { background: "oklch(0.72 0.12 78 / 0.12)", border: "1px solid oklch(0.72 0.12 78 / 0.35)" } };
 }
 
-const CATEGORIES = ["Magic Item", "Artifact", "Stolen Journal", "Weapon", "Armor", "Consumable", "Other"];
 
 export default function ItemDetailPage() {
   const params = useParams();
@@ -35,7 +35,6 @@ export default function ItemDetailPage() {
   const router = useRouter();
 
   const [error, setError] = useState<string>("");
-  const [isSaving, setIsSaving] = useState(false);
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Partial<Item>>({});
@@ -83,7 +82,6 @@ export default function ItemDetailPage() {
   useEffect(() => { setDmMode(isDM || isAdmin); }, [isDM, isAdmin]);
 
   const handleSave = async (data: Partial<Item>) => {
-    setIsSaving(true);
     setError("");
     try {
       const res = await authFetch("/api/data/items", {
@@ -102,8 +100,6 @@ export default function ItemDetailPage() {
       setEditingItem({});
     } catch (e) {
       setError(toErrorMessage(e));
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -197,137 +193,22 @@ export default function ItemDetailPage() {
 
   return (
     <>
-      {/* Edit modal */}
       {showEditForm && isAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-grim-backdrop/75"
-          onClick={() => { setShowEditForm(false); setEditingItem({}); }}
+        <ItemFormModal
+          title="Amend the Ledger Entry"
+          submitLabel="Save Changes"
+          value={editingItem}
+          onChange={setEditingItem}
+          linkEntities={linkEntities}
+          error={error}
+          onDismissError={() => setError("")}
+          onSubmit={() => handleSave(editingItem)}
+          onClose={() => { setShowEditForm(false); setEditingItem({}); setError(""); }}
         >
-          <div
-            className="bg-grim-bg-2 border border-grim-line-2 max-w-170 w-full overflow-y-auto m-4 p-8"
-            style={{ maxHeight: "90vh" }}
-            onClick={e => e.stopPropagation()}
-          >
-            <h2 className="font-head text-2xl text-grim-gold tracking-wider-2 uppercase mt-0 mx-0 mb-6">
-              Amend the Ledger Entry
-            </h2>
-            <form onSubmit={e => { e.preventDefault(); handleSave(editingItem); }} className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
-                {([
-                  { label: "Name", field: "name" as keyof Item, full: false },
-                  { label: "Pronunciation", field: "pronunciation" as keyof Item, full: false },
-                  { label: "Type Tag", field: "type_tag" as keyof Item, full: true },
-                  { label: "Image URL", field: "image" as keyof Item, full: true },
-                ] as { label: string; field: keyof Item; full: boolean }[]).map(({ label, field, full }) => (
-                  <div key={field} className={full ? "col-span-full" : ""}>
-                    <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">{label}</label>
-                    <input
-                      type="text"
-                      value={(editingItem[field] as string) || ""}
-                      onChange={e => setEditingItem({ ...editingItem, [field]: e.target.value })}
-                      className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Category</label>
-                  <select
-                    value={editingItem.category || "Magic Item"}
-                    onChange={e => setEditingItem({ ...editingItem, category: e.target.value })}
-                    className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                  >
-                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Description</label>
-                <MarkdownEditor value={editingItem.description || ""} onChange={v => setEditingItem({ ...editingItem, description: v })} rows={4} label="Description" linkEntities={linkEntities} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Properties / Stats</label>
-                <MarkdownEditor value={editingItem.properties || ""} onChange={v => setEditingItem({ ...editingItem, properties: v })} rows={5} label="Properties" linkEntities={linkEntities} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">GM Notes</label>
-                <MarkdownEditor value={editingItem.gm_notes || ""} onChange={v => setEditingItem({ ...editingItem, gm_notes: v })} rows={4} label="GM Notes" linkEntities={linkEntities} />
-              </div>
-
-              {/* Tag NPCs, PCs, Locations */}
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Associated NPCs</label>
-                <div className="max-h-40 overflow-y-auto border border-grim-line-2 py-1.5 px-0 bg-grim-bg-3">
-                  {availableNpcs.map(n => (
-                    <label key={n.id} className={`flex items-center gap-2.5 py-1 px-3.5 cursor-pointer ${(editingItem.tagged_npcs ?? []).includes(n.id) ? "bg-grim-ember/12" : "bg-transparent"}`}>
-                      <input
-                        type="checkbox"
-                        checked={(editingItem.tagged_npcs ?? []).includes(n.id)}
-                        onChange={e => {
-                          const cur = editingItem.tagged_npcs ?? [];
-                          setEditingItem({ ...editingItem, tagged_npcs: e.target.checked ? [...cur, n.id] : cur.filter(x => x !== n.id) });
-                        }}
-                        className="accent-grim-ember"
-                      />
-                      <span className="font-body text-lg text-grim-ink-2">{n.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Associated PCs</label>
-                <div className="max-h-30 overflow-y-auto border border-grim-line-2 py-1.5 px-0 bg-grim-bg-3">
-                  {availablePcs.map(p => (
-                    <label key={p.id} className={`flex items-center gap-2.5 py-1 px-3.5 cursor-pointer ${(editingItem.tagged_pcs ?? []).includes(p.id) ? "bg-grim-moss/12" : "bg-transparent"}`}>
-                      <input
-                        type="checkbox"
-                        checked={(editingItem.tagged_pcs ?? []).includes(p.id)}
-                        onChange={e => {
-                          const cur = editingItem.tagged_pcs ?? [];
-                          setEditingItem({ ...editingItem, tagged_pcs: e.target.checked ? [...cur, p.id] : cur.filter(x => x !== p.id) });
-                        }}
-                        className="accent-grim-moss"
-                      />
-                      <span className="font-body text-lg text-grim-ink-2">{p.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Associated Locations</label>
-                <div className="max-h-40 overflow-y-auto border border-grim-line-2 py-1.5 px-0 bg-grim-bg-3">
-                  {locations.map(l => (
-                    <label key={l.id} className={`flex items-center gap-2.5 py-1 px-3.5 cursor-pointer ${(editingItem.tagged_locations ?? []).includes(l.id) ? "bg-grim-arcane-2/12" : "bg-transparent"}`}>
-                      <input
-                        type="checkbox"
-                        checked={(editingItem.tagged_locations ?? []).includes(l.id)}
-                        onChange={e => {
-                          const cur = editingItem.tagged_locations ?? [];
-                          setEditingItem({ ...editingItem, tagged_locations: e.target.checked ? [...cur, l.id] : cur.filter(x => x !== l.id) });
-                        }}
-                        className="accent-grim-arcane"
-                      />
-                      <span className="font-body text-lg text-grim-ink-2">{l.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer font-head text-lg text-grim-ink-2 tracking-wider">
-                <input type="checkbox" checked={Boolean(editingItem.hidden)} onChange={e => setEditingItem({ ...editingItem, hidden: e.target.checked })} className="accent-grim-ember" />
-                Hidden from players
-              </label>
-              {error && <ErrorBlock error={error} onDismiss={() => setError("")} />}
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-grim-line">
-                <button type="button" className="grim-btn is-ghost" onClick={() => { setShowEditForm(false); setEditingItem({}); setError(""); }}>Cancel</button>
-                <button type="submit" className="grim-btn is-ember" disabled={isSaving}>
-                  {isSaving ? <><span className="grim-flame w-2 h-2" /> Saving…</> : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          <CheckList label="Associated NPCs" options={availableNpcs} selected={editingItem.tagged_npcs} onChange={(tagged_npcs) => setEditingItem({ ...editingItem, tagged_npcs })} />
+          <CheckList label="Associated PCs" options={availablePcs} selected={editingItem.tagged_pcs} onChange={(tagged_pcs) => setEditingItem({ ...editingItem, tagged_pcs })} />
+          <CheckList label="Associated Locations" options={locations} selected={editingItem.tagged_locations} onChange={(tagged_locations) => setEditingItem({ ...editingItem, tagged_locations })} />
+        </ItemFormModal>
       )}
 
       {/* ITEM DETAIL */}

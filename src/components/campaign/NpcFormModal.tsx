@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import UserNotesEditor from "@/components/UserNotesEditor";
-import type { AutoLinkEntity } from "@/utils/markdown";
+import type { LinkEntity } from "@/components/EntityLinkPicker";
 import type { NPC } from "@/types/interfaces";
 import FormModal from "./FormModal";
 import { ModalCheckbox, ModalInput, ModalMarkdown, ModalSelect } from "./formFields";
@@ -25,7 +25,7 @@ interface NpcFormModalProps {
   submitLabel: string;
   value: Partial<NPC>;
   onChange: (value: Partial<NPC>) => void;
-  linkEntities: AutoLinkEntity[];
+  linkEntities: LinkEntity[];
   userId: React.ComponentProps<typeof UserNotesEditor>["currentUser"];
   isAdmin: boolean;
   error: string | null;

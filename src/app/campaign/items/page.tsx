@@ -1,17 +1,17 @@
 "use client";
 
+import ItemFormModal from "@/components/campaign/ItemFormModal";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { Item } from "@/types/interfaces";
-import MarkdownEditor from "@/components/MarkdownEditor";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
 import { authFetch } from "@/utils/authFetch";
 import { fetchJson } from '@/utils/fetchJson';
-import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
+import { toErrorMessage } from "@/components/ErrorBlock";
 import { assertOk } from "@/utils/httpError";
 
 const CATEGORIES = [
@@ -103,80 +103,26 @@ export default function ItemsPage() {
     );
   }
 
+  const itemLinks = items.map(it => ({ id: String(it.id), name: it.name, type: 'item' as const, url: `/campaign/items/${it.id}` }));
+
   return (
     <>
-      {/* Admin add modal */}
       {showAddForm && isAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-grim-backdrop/75"
-          onClick={() => { setShowAddForm(false); setEditingItem({}); }}
+        <ItemFormModal
+          title="Catalogue New Relic"
+          submitLabel="Catalogue Relic"
+          value={editingItem}
+          onChange={setEditingItem}
+          linkEntities={itemLinks}
+          error={addError}
+          onDismissError={() => setAddError(null)}
+          onSubmit={() => handleAddItem(editingItem)}
+          onClose={() => { setShowAddForm(false); setEditingItem({}); }}
         >
-          <div
-            className="bg-grim-bg-2 border border-grim-line-2 w-full overflow-y-auto m-4 p-8"
-            style={{ maxWidth: 640, maxHeight: "90vh" }}
-            onClick={e => e.stopPropagation()}
-          >
-            <h2 className="font-head text-2xl text-grim-gold tracking-wider-2 uppercase mt-0 mx-0 mb-6">
-              Catalogue New Relic
-            </h2>
-            {addError && <ErrorBlock error={addError} onDismiss={() => setAddError(null)} />}
-            <form onSubmit={e => { e.preventDefault(); handleAddItem(editingItem); }} className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
-                {([
-                  { label: "Name", field: "name" as keyof Item, full: false },
-                  { label: "Pronunciation", field: "pronunciation" as keyof Item, full: false },
-                  { label: "Type Tag (e.g. Wondrous Item, requires attunement)", field: "type_tag" as keyof Item, full: true },
-                  { label: "Image URL", field: "image" as keyof Item, full: true },
-                ] as { label: string; field: keyof Item; full: boolean }[]).map(({ label, field, full }) => (
-                  <div key={field} className={full ? "col-span-full" : ""}>
-                    <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">{label}</label>
-                    <input
-                      type="text"
-                      value={(editingItem[field] as string) || ""}
-                      onChange={e => setEditingItem({ ...editingItem, [field]: e.target.value })}
-                      className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Category</label>
-                  <select
-                    value={editingItem.category || "Magic Item"}
-                    onChange={e => setEditingItem({ ...editingItem, category: e.target.value })}
-                    className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                  >
-                    {CATEGORIES.filter(c => c.id !== "all").map(c => (
-                      <option key={c.id} value={c.id}>{c.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Description</label>
-                <MarkdownEditor value={editingItem.description || ""} onChange={v => setEditingItem({ ...editingItem, description: v })} rows={4} label="Description" linkEntities={items.map(it => ({ id: String(it.id), name: it.name, type: 'item' as const, url: `/campaign/items/${it.id}` }))} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Properties / Stats</label>
-                <MarkdownEditor value={editingItem.properties || ""} onChange={v => setEditingItem({ ...editingItem, properties: v })} rows={5} label="Properties" linkEntities={items.map(it => ({ id: String(it.id), name: it.name, type: 'item' as const, url: `/campaign/items/${it.id}` }))} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">GM Notes</label>
-                <MarkdownEditor value={editingItem.gm_notes || ""} onChange={v => setEditingItem({ ...editingItem, gm_notes: v })} rows={4} label="GM Notes" linkEntities={items.map(it => ({ id: String(it.id), name: it.name, type: 'item' as const, url: `/campaign/items/${it.id}` }))} />
-              </div>
-              <div>
-                <UserNotesEditor notes={editingItem.notes || []} onChange={notes => setEditingItem({ ...editingItem, notes })} currentUser={userId} isAdmin={isAdmin} className="mt-2" linkEntities={items.map(it => ({ id: String(it.id), name: it.name, type: 'item' as const, url: `/campaign/items/${it.id}` }))} />
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer font-head text-lg text-grim-ink-2 tracking-wider">
-                <input type="checkbox" checked={Boolean(editingItem.hidden)} onChange={e => setEditingItem({ ...editingItem, hidden: e.target.checked })} className="accent-grim-ember" />
-                Hidden from players
-              </label>
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-grim-line">
-                <button type="button" className="grim-btn is-ghost" onClick={() => { setShowAddForm(false); setEditingItem({}); }}>Cancel</button>
-                <button type="submit" className="grim-btn is-ember">Catalogue Relic</button>
-              </div>
-            </form>
+          <div>
+            <UserNotesEditor notes={editingItem.notes || []} onChange={notes => setEditingItem({ ...editingItem, notes })} currentUser={userId} isAdmin={isAdmin} className="mt-2" linkEntities={itemLinks} />
           </div>
-        </div>
+        </ItemFormModal>
       )}
 
       <div className="pt-9 px-14 pb-20 h-full overflow-y-auto">

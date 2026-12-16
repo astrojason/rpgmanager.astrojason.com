@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
-import type { AutoLinkEntity } from "@/utils/markdown";
+import type { LinkEntity } from "@/components/EntityLinkPicker";
 
 const inputClass = "w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none";
 const labelClass = "block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5";
@@ -49,7 +49,7 @@ interface MarkdownProps {
   value: string | undefined | null;
   onChange: (value: string) => void;
   rows: number;
-  linkEntities: AutoLinkEntity[];
+  linkEntities: LinkEntity[];
 }
 
 export function ModalMarkdown({ label, value, onChange, rows, linkEntities }: MarkdownProps) {
