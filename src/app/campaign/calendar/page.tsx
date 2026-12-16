@@ -9,7 +9,8 @@ import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { toErrorMessage } from "@/components/ErrorBlock";
 import { eventSpanInMonth,getCategoryColor } from "@/utils/calendar";
-import { TENDAY_NAMES,MOON_ORDINALS,Chronicle,DayRail,Legend,TendayRows,MonthRibbons,PageHeader,SetCurrentDate,TopBar } from "./parts";
+import { TENDAY_NAMES,MOON_ORDINALS,Chronicle,MonthRibbons,PageHeader,SetCurrentDate,TopBar } from "./parts";
+import { GridAndRail } from "./gridParts";
 
 export default function CalendarPage() {
   const [viewYear, setViewYear] = useState<number>(427);
@@ -171,33 +172,7 @@ export default function CalendarPage() {
       <MonthRibbons monthLongEvents={monthLongEvents} categories={categories} />
 
       {/* Grid + selected-day rail */}
-      <div className="grid items-start gap-5.5 mb-7.5" style={{ gridTemplateColumns: "1fr 320px" }}>
-
-        {/* Calendar tome */}
-        <section className="grim-tome py-5.5 px-6">
-          {/* Weekday header */}
-          <div className="grid gap-1 mb-2" style={{ gridTemplateColumns: `46px repeat(${colCount}, 1fr)` }}>
-            <div />
-            {weekdays.map((wd, i) => (
-              <div
-                key={i}
-                className="grim-mono text-xs tracking-wider text-grim-ink-4 text-center uppercase pb-2 border-b border-grim-line"
-              >
-                {wd.name}
-              </div>
-            ))}
-          </div>
-
-          {/* Tenday rows */}
-          <TendayRows tendayWeeks={tendayWeeks} colCount={colCount} isCurrentDay={isCurrentDay} selectedDay={selectedDay} dotsForDay={dotsForDay} setSelectedDay={setSelectedDay} />
-
-          {/* Legend */}
-          <Legend categories={categories} />
-        </section>
-
-        {/* Selected-day rail */}
-        <DayRail selectedDay={selectedDay} isCurrentDay={isCurrentDay} selWeekdayName={selWeekdayName} selTenday={selTenday} monthName={monthName} viewYear={viewYear} selectedDayEvents={selectedDayEvents} categories={categories} />
-      </div>
+      <GridAndRail colCount={colCount} weekdays={weekdays} tendayWeeks={tendayWeeks} isCurrentDay={isCurrentDay} selectedDay={selectedDay} dotsForDay={dotsForDay} setSelectedDay={setSelectedDay} categories={categories} selWeekdayName={selWeekdayName} selTenday={selTenday} monthName={monthName} viewYear={viewYear} selectedDayEvents={selectedDayEvents} />
 
       {/* Chronicle of events */}
       <Chronicle monthEvents={monthEvents} monthName={monthName} categories={categories} months={months} />
