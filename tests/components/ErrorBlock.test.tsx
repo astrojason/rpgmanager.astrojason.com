@@ -20,6 +20,14 @@ describe('ErrorBlock', () => {
     expect(dismiss).toHaveBeenCalledOnce();
   });
 
+  it('says so when copying fails', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('not allowed')) } });
+    render(<ErrorBlock error="test error" />);
+    fireEvent.click(screen.getByRole('button', { name: /copy/i }));
+    expect(await screen.findByText(/Copy failed: not allowed/)).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('does not render dismiss button when onDismiss not provided', () => {
     render(<ErrorBlock error="test error" />);
     expect(screen.queryByRole('button', { name: /dismiss/i })).toBeNull();

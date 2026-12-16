@@ -10,13 +10,17 @@ interface ErrorBlockProps {
 export default function ErrorBlock({ error, onDismiss }: ErrorBlockProps) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(error).then(() => {
+  const [copyFailure, setCopyFailure] = useState("");
+
+  const handleCopy = async () => {
+    setCopyFailure("");
+    try {
+      await navigator.clipboard.writeText(error);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    }).catch(() => {
-      // Clipboard API unavailable; text is user-select:all so manual copy still works
-    });
+    } catch (e) {
+      setCopyFailure(`Copy failed: ${e instanceof Error ? e.message : String(e)}. Select the text to copy it.`);
+    }
   };
 
   return (
@@ -49,6 +53,7 @@ export default function ErrorBlock({ error, onDismiss }: ErrorBlockProps) {
       <pre className="m-0 font-mono text-base text-grim-error-text whitespace-pre-wrap break-words select-all leading-normal">
         {error}
       </pre>
+      {copyFailure && <p className="mt-2 mb-0 font-mono text-sm text-grim-error-text">{copyFailure}</p>}
     </div>
   );
 }
