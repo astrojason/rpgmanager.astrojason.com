@@ -6,12 +6,12 @@ import { processImage } from '@/lib/imageProcess';
 import { isPrivilegedRole } from '@/lib/apiHelpers';
 
 // Hosting platforms cap request bodies (~4.5MB on Vercel), so stay under that.
-export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 // SVG is deliberately excluded: it can carry scripts.
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
-export const UPLOAD_FOLDERS = ['npcs', 'pcs', 'deities', 'factions', 'items', 'maps'] as const;
+const UPLOAD_FOLDERS = ['npcs', 'pcs', 'deities', 'factions', 'items', 'maps'] as const;
 
 function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status });

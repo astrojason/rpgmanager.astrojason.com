@@ -71,8 +71,6 @@ class ResizeObserver {
 
 declare global {
   var __mockDb: MockDb;
-  var __ensureSchemaMock: FnMock;
 }
 
 globalThis.__mockDb = mockDb;
-globalThis.__ensureSchemaMock = ensureSchemaMock;

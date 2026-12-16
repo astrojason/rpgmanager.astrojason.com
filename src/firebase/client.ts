@@ -21,4 +21,4 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
     auth = getAuth(app);
 }
 
-export { auth, app };
+export { auth };

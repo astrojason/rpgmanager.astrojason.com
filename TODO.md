@@ -5,7 +5,6 @@
 
 ## Enhancements
 
-- [ ] Remove needless value exports
 - [ ] Remove unused dev dependencies (root and `functions/`)
 - [ ] De-duplicate API route handlers
 - [ ] De-duplicate admin data pages
