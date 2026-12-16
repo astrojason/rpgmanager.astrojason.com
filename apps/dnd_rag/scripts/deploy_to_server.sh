@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e
-cd /Users/jasonsylvester/Projects/tools/dnd_rag
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 cleanup() {
     rm -f dnd-rag.tar changelog.txt
@@ -8,7 +8,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-git log --pretty=format:'%h%x09%ad%x09%s' --date=short -n 50 > changelog.txt
+git log --pretty=format:'%h%x09%ad%x09%s' --date=short -n 50 -- . > changelog.txt
 docker build --platform linux/amd64 -t dnd-rag:latest .
 docker save -o dnd-rag.tar dnd-rag:latest
 scp dnd-rag.tar astrojason@astroserver:/tmp/

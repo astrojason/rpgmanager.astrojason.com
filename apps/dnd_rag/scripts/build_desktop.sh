@@ -1,4 +1,4 @@
 #!/bin/bash
 set -e
-cd /Users/jasonsylvester/Projects/tools/dnd_rag/tauri-app
+cd "$(dirname "${BASH_SOURCE[0]}")/../tauri-app"
 npm run tauri build

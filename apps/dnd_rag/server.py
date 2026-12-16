@@ -700,7 +700,7 @@ def changelog():
     else:
         try:
             log = subprocess.run(
-                ["git", "log", "--pretty=format:%h%x09%ad%x09%s", "--date=short", "-n", "50"],
+                ["git", "log", "--pretty=format:%h%x09%ad%x09%s", "--date=short", "-n", "50", "--", "."],
                 capture_output=True, text=True, cwd=_PROJECT_ROOT, check=True,
             ).stdout
         except (OSError, subprocess.CalledProcessError) as exc:

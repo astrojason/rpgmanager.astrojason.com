@@ -16,7 +16,7 @@ A dark-themed D&D campaign knowledge oracle built with Tauri 2.x (Rust) and a Fa
 The Python dependencies must already be installed in the project's venv:
 
 ```bash
-cd /Users/jasonsylvester/Projects/tools/dnd_rag
+cd apps/dnd_rag  # from the repo root
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -62,7 +62,7 @@ The distributable bundle (`.app` on macOS, `.exe` / `.msi` on Windows, `.deb` / 
 If you want to use the web UI without Tauri:
 
 ```bash
-cd /Users/jasonsylvester/Projects/tools/dnd_rag
+cd apps/dnd_rag  # from the repo root
 source venv/bin/activate
 python server.py
 # Then open http://127.0.0.1:8765 or point a browser at the Vite dev server
