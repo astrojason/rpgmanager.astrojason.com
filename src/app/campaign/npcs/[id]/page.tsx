@@ -1,98 +1,43 @@
 "use client";
 
-import { useState,useMemo } from "react";
-import { useParams,useRouter } from "next/navigation";
+import { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { useIsDM } from "@/utils/role";
-import { NPC,Faction,Deity,UserNote,SessionRecap,PC,Item,Location } from "@/types/interfaces";
-import { renderMarkdownWithLinks,AutoLinkEntity } from "@/utils/markdown";
-import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
+import { NPC, Deity } from "@/types/interfaces";
+import { renderMarkdownWithLinks } from "@/utils/markdown";
+import ErrorBlock from "@/components/ErrorBlock";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
-import { authFetch } from "@/utils/authFetch";
-import { safeImageSrc,sanitizeOptionalText } from "@/utils/sanitize";
-import { Appearances,ConnectedSouls,DevotionList,PartyNotes,MasterNotes,RoleplayingNotes,Background,StatStrip,StatusChips,NameHeading,Portrait,TopBar,PortraitLightbox,EditNpcModal } from "./parts";
+import { safeImageSrc } from "@/utils/sanitize";
+import { Appearances, ConnectedSouls, DevotionList, PartyNotes, MasterNotes, RoleplayingNotes, Background, StatStrip, StatusChips, NameHeading, Portrait, TopBar, PortraitLightbox, EditNpcModal } from "./parts";
+import { hasValidImage, isNameHidden, npcDisplayName } from "./names";
 import { useDmMode } from "@/hooks/useDmMode";
-import { useRecordActions, useRecords } from "@/hooks/useRecords";
+import { useRecordEditor } from "@/hooks/useRecordEditor";
+import { useNpcDetail } from "./useNpcDetail";
 
 export default function NPCDetailPage() {
   const params = useParams();
   const id = Array.isArray(params.id) ? params.id[0] : String(params.id ?? "");
   const router = useRouter();
 
-  const [error, setError] = useState<string>("");
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void | Promise<void> } | null>(null);
-  const [editingNPC, setEditingNPC] = useState<Partial<NPC>>({});
-  const [showEditForm, setShowEditForm] = useState(false);
   const [showFullImage, setShowFullImage] = useState(false);
 
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
   const [dmMode, setDmMode] = useDmMode(isDM || isAdmin);
-  const actions = useRecordActions("/api/data/npcs", setError);
 
   usePageTracking();
 
-  const { data: allNpcs = [], isPending: loading } = useRecords<NPC>("/api/data/npcs");
-  const { data: factionData = [] } = useRecords<Faction>("/api/data/factions");
-  const { data: allRecaps = [] } = useRecords<SessionRecap>("/api/data/session-recaps");
-  const { data: allDeities = [] } = useRecords<Deity>("/api/data/deities");
-  const { data: pcs = [] } = useRecords<PC>("/api/data/pcs");
-  const { data: locations = [] } = useRecords<Location>("/api/data/locations");
-  const { data: items = [] } = useRecords<Item>("/api/data/items");
+  const { npc, allNpcs, loading, notFound, appearances, deities, getFactionName, autoLinkEntities, linkEntities, linkableNpcs } = useNpcDetail(id, dmMode);
+  const displayName = (n: NPC) => npcDisplayName(n, dmMode);
 
-  const npc = useMemo(() => allNpcs.find((n: NPC) => String(n.id) === id) ?? null, [allNpcs, id]);
-  const notFound = !loading && !npc;
-  const appearances = useMemo(() =>
-    allRecaps.filter(r => (r.tagged_npcs ?? []).includes(id)).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
-    [allRecaps, id]
-  );
-  const deities = useMemo(() => allDeities.filter(d => (d.follower_npcs ?? []).includes(id) && (!d.hidden || dmMode)), [allDeities, id, dmMode]);
-
-  const cleanText = (value?: string | null) => sanitizeOptionalText(value) ?? "";
-  const isNameHidden = (n: NPC) => Boolean(n.nameHidden || n.hide_name);
-  const displayName = (n: NPC) => {
-    const showRealName = !isNameHidden(n) || dmMode;
-    return showRealName
-      ? cleanText(n.name) || cleanText(n.aka)
-      : cleanText(n.display_name) || cleanText(n.aka);
-  };
-  const hasValidImage = (src?: string | null) => Boolean(safeImageSrc(src));
-
-  const getFactionName = (factionId: string) => {
-    const faction = factionData.find((f) => f.id === factionId);
-    return faction ? faction.name : factionId;
-  };
-
-  const handleSaveNPC = async (data: Partial<NPC>) => {
-    if (!(await actions.save(data))) return;
-    setShowEditForm(false);
-    setEditingNPC({});
-  };
-
-  const handleDeleteNPC = () => {
-    if (!npc) return;
-    setConfirmState({
-      message: "Are you sure you want to delete this NPC?",
-      onConfirm: async () => {
-        if (await actions.remove(npc.id)) router.push("/campaign/npcs");
-        else setConfirmState(null);
-      },
-    });
-  };
-
-  const handleUpdateNPCNotes = async (updatedNotes: UserNote[]) => {
-    if (!npc) return;
-    await actions.saveNotes(npc.id, updatedNotes);
-  };
-
-  const startEditing = () => {
-    if (!npc) return;
-    setEditingNPC(npc);
-    setShowEditForm(true);
-  };
+  const {
+    error, setError, showEditForm, setShowEditForm, editing: editingNPC, setEditing: setEditingNPC,
+    startEditing, save: handleSaveNPC, askDelete: handleDeleteNPC, saveNotes: handleUpdateNPCNotes, confirmState, closeConfirm,
+  } = useRecordEditor({ url: "/api/data/npcs", listPath: "/campaign/npcs", noun: "NPC", record: npc });
 
   if (loading) {
     return (
@@ -118,26 +63,6 @@ export default function NPCDetailPage() {
   }
 
   const selectedNpcImage = safeImageSrc(npc.image);
-
-  const autoLinkEntities: AutoLinkEntity[] = [
-    ...allNpcs.filter(n => String(n.id) !== id).map(n => ({ id: String(n.id), name: n.name || n.aka || "", aliases: n.aka ? [n.aka] : [], url: `/campaign/npcs/${n.id}`, type: 'npc' as const })),
-    ...factionData.map(f => ({ id: String(f.id), name: f.name, url: `/campaign/factions/${f.id}`, type: 'faction' as const })),
-    ...pcs.map(p => ({ id: String(p.id), name: p.name, url: `/campaign/pcs/${p.id}`, type: 'pc' as const })),
-    ...allDeities.map(d => ({ id: String(d.id), name: d.name, url: `/campaign/deities/${d.id}`, type: 'deity' as const })),
-    ...locations.map(l => ({ id: String(l.id), name: l.name, url: `/campaign/locations/${l.id}`, type: 'location' as const })),
-    ...items.map(it => ({ id: String(it.id), name: it.name, url: `/campaign/items/${it.id}`, type: 'item' as const })),
-  ].filter(e => e.name);
-
-  const linkEntities = [
-    ...pcs.map(p => ({ id: String(p.id), name: p.name, type: 'pc' as const, url: `/campaign/pcs/${p.id}` })),
-    ...factionData.map(f => ({ id: String(f.id), name: f.name, type: 'faction' as const, url: `/campaign/factions/${f.id}` })),
-    ...allDeities.map(d => ({ id: String(d.id), name: d.name, type: 'deity' as const, url: `/campaign/deities/${d.id}` })),
-  ];
-
-  const linkableNpcs = allNpcs
-    .filter(n => String(n.id) !== id)
-    .map(n => ({ id: String(n.id), name: n.name || n.aka || n.display_name || `#${n.id}` }))
-    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 
   return (
     <>
@@ -229,7 +154,7 @@ export default function NPCDetailPage() {
         <ConfirmModal
           message={confirmState.message}
           onConfirm={confirmState.onConfirm}
-          onCancel={() => setConfirmState(null)}
+          onCancel={closeConfirm}
         />
       )}
     </>
