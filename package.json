@@ -1,6 +1,6 @@
 {
   "name": "rpg-manager",
-  "version": "1.21.16",
+  "version": "1.21.17",
   "private": true,
   "scripts": {
     "dev": "open http://localhost:3000 & next dev --turbopack",
