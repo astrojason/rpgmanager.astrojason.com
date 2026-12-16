@@ -5,9 +5,13 @@ const setCustomUserClaimsMock = vi.fn();
 const listUsersMock = vi.fn();
 const updateUserMock = vi.fn();
 
-vi.mock('firebase-admin', () => ({
+vi.mock('firebase-admin/app', () => ({
+  getApps: () => [],
   initializeApp: vi.fn(),
-  auth: () => ({
+}));
+
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({
     getUser: getUserMock,
     setCustomUserClaims: setCustomUserClaimsMock,
     listUsers: listUsersMock,

@@ -10,7 +10,8 @@
 import { setGlobalOptions } from "firebase-functions";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
-import * as admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth, UserRecord } from "firebase-admin/auth";
 
 // Must run before any function is defined: options are read at definition time.
 // For cost control, you can set the maximum number of containers that can be
@@ -27,19 +28,19 @@ setGlobalOptions({ maxInstances: 10 });
 
 const isTest = process.env.NODE_ENV === 'test';
 const testAuthClient = (globalThis as any).__adminAuthMock;
-if (!admin.apps.length) {
+if (!getApps().length) {
     if (isTest) {
-        admin.initializeApp({
+        initializeApp({
             projectId: 'test',
             credential: {
                 getAccessToken: async () => ({ access_token: 'test-token', expires_in: 3600 })
             } as any
         });
     } else {
-        admin.initializeApp();
+        initializeApp();
     }
 }
-const authClient = (isTest && testAuthClient) ? testAuthClient : admin.auth();
+const authClient = (isTest && testAuthClient) ? testAuthClient : getAuth();
 
 interface SetUserRoleData {
     uid: string;
@@ -125,7 +126,7 @@ export const listUsersHandler = async (request: any) => {
     try {
         const listUsersResult = await authClient.listUsers(1000); // Max 1000 users
 
-        const users = listUsersResult.users.map((userRecord: admin.auth.UserRecord) => ({
+        const users = listUsersResult.users.map((userRecord: UserRecord) => ({
             uid: userRecord.uid,
             email: userRecord.email || '',
             displayName: userRecord.displayName || '',
