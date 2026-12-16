@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
-import { safeJsonParse, readRoute, deleteHandler, groupIds, replaceLinks, deleteWithLinks, inTransaction, upsertSingleton } from '@/lib/apiHelpers';
+import { safeJsonParse, parseJsonArray, readRoute, deleteHandler, groupIds, replaceLinks, deleteWithLinks, inTransaction, upsertSingleton } from '@/lib/apiHelpers';
+import { verifyRequestAuth } from '@/lib/apiAuth';
+
+vi.mock('@/lib/apiAuth', () => ({ verifyRequestAuth: vi.fn() }));
 
 describe('safeJsonParse', () => {
   it('parses valid JSON', () => {
@@ -21,6 +24,32 @@ describe('safeJsonParse', () => {
     safeJsonParse('not json', []);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('not json'));
     warn.mockRestore();
+  });
+});
+
+describe('unreadable stored values', () => {
+  const run = (role: 'dm' | 'player') => {
+    vi.mocked(verifyRequestAuth).mockResolvedValue({ user: { uid: 'u', role } } as never);
+    return readRoute(undefined, 'log', 'failed', async () => NextResponse.json({
+      a: safeJsonParse('secret plan', []),
+      b: parseJsonArray('{"legacy":true}'),
+      c: parseJsonArray(''),
+    }));
+  };
+  const warnings = (res: Response) => JSON.parse(decodeURIComponent(res.headers.get('x-data-warnings') ?? 'null'));
+
+  it('tells the reader what was shown as empty, with the values for a GM', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const list = warnings(await run('dm'));
+    expect(list).toHaveLength(2);
+    expect(list.join()).toContain('secret plan');
+  });
+
+  it('does not show stored values to a player', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const list = warnings(await run('player'));
+    expect(list.join()).toContain('2 stored values');
+    expect(list.join()).not.toContain('secret plan');
   });
 });
 

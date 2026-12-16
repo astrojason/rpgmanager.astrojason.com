@@ -26,7 +26,7 @@ describe('quest utils', () => {
   });
 
   it('rejects with status and body when PCs fail to load', async () => {
-    global.fetch = vi.fn(async () => ({ ok: false, status: 500, statusText: 'Server Error', text: async () => 'pcs down' })) as any;
+    global.fetch = vi.fn(async () => ({ headers: new Headers(), ok: false, status: 500, statusText: 'Server Error', text: async () => 'pcs down' })) as any;
     const { getDisplayNameForUID, clearPcsCache } = await import('@/utils/questUtils');
     clearPcsCache();
 
@@ -35,6 +35,7 @@ describe('quest utils', () => {
 
   it('loads and caches PCs to resolve player names', async () => {
     const fetchMock = vi.fn(async () => ({
+      headers: new Headers(),
       ok: true,
       json: async () => [{ id: '1', name: 'Alaric', player: 'user-1' }],
     })) as any;

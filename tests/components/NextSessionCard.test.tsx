@@ -34,7 +34,7 @@ describe('NextSessionCard', () => {
   });
 
   it('shows unavailable state when fetch fails', async () => {
-    (global.fetch as any).mockResolvedValueOnce({ ok: false });
+    (global.fetch as any).mockResolvedValueOnce({ headers: new Headers(), ok: false });
 
     renderWithClient(<NextSessionCard />);
 
@@ -52,9 +52,9 @@ describe('NextSessionCard', () => {
       currentGameDate: 'Day 10',
     };
     (global.fetch as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...sessionBase, isSkipped: false }) }) // initial GET
-      .mockResolvedValueOnce({ ok: true }) // PUT
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...sessionBase, isSkipped: true, skipReason: 'busy' }) }); // refetch GET
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ ...sessionBase, isSkipped: false }) }) // initial GET
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true }) // PUT
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ ...sessionBase, isSkipped: true, skipReason: 'busy' }) }); // refetch GET
 
     renderWithClient(<NextSessionCard />);
 
@@ -77,9 +77,9 @@ describe('NextSessionCard', () => {
       currentGameDate: 'Day 10',
     };
     (global.fetch as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...sessionBase, isSkipped: true, skipReason: 'weather' }) }) // initial GET
-      .mockResolvedValueOnce({ ok: true }) // PUT
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...sessionBase, isSkipped: false, skipReason: '' }) }); // refetch GET
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ ...sessionBase, isSkipped: true, skipReason: 'weather' }) }) // initial GET
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true }) // PUT
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ ...sessionBase, isSkipped: false, skipReason: '' }) }); // refetch GET
 
     renderWithClient(<NextSessionCard />);
 
@@ -97,7 +97,7 @@ describe('NextSessionCard error surfacing', () => {
   afterEach(() => { global.fetch = originalFetch;  });
 
   it('shows the load failure detail in a copyable error block', async () => {
-    (global.fetch as any).mockResolvedValueOnce({ ok: false, status: 500 });
+    (global.fetch as any).mockResolvedValueOnce({ headers: new Headers(), ok: false, status: 500 });
     renderWithClient(<NextSessionCard />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Failed to load session data/);
@@ -105,8 +105,8 @@ describe('NextSessionCard error surfacing', () => {
 
   it('shows the server error when skipping fails', async () => {
     (global.fetch as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ date: '2035-01-01', agenda: 'x', reminders: [], currentGameDate: 'Day 1', isSkipped: false }) })
-      .mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Server Error', text: async () => 'write denied' });
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ date: '2035-01-01', agenda: 'x', reminders: [], currentGameDate: 'Day 1', isSkipped: false }) })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: false, status: 500, statusText: 'Server Error', text: async () => 'write denied' });
     renderWithClient(<NextSessionCard />);
     await waitFor(() => expect(screen.getByText(/Next Session/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Skip/ }));

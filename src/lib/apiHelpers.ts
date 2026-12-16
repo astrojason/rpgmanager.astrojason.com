@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/turso';
 import { ServerUserRole, verifyRequestAuth } from '@/lib/apiAuth';
@@ -6,17 +7,25 @@ export function isPrivilegedRole(role: ServerUserRole): boolean {
   return role === 'admin' || role === 'dm';
 }
 
+/** The stored values the current read could not use, sent back with its reply. */
+const unreadable = new AsyncLocalStorage<string[]>();
+
+function reportUnreadable(value: unknown) {
+  const excerpt = String(value).slice(0, 80);
+  console.warn(`Unreadable stored value shown as empty: ${excerpt}`);
+  unreadable.getStore()?.push(excerpt);
+}
+
 /**
- * Parse a JSON-ish DB column value, tolerating legacy rows that hold plain text instead
- * of JSON. A single malformed row must not 500 the whole list endpoint — falls back and
- * logs instead of throwing.
+ * Parse a JSON-ish DB column value. A single malformed row must not 500 the whole list
+ * endpoint, so it falls back and reports the value to the reader (see readRoute).
  */
 export function safeJsonParse<T>(value: unknown, fallback: T): T {
-  if (value === null || value === undefined) return fallback;
+  if (value === null || value === undefined || value === '') return fallback;
   try {
     return JSON.parse(String(value)) as T;
   } catch {
-    console.warn(`safeJsonParse: falling back for malformed JSON value: ${String(value)}`);
+    reportUnreadable(value);
     return fallback;
   }
 }
@@ -24,11 +33,23 @@ export function safeJsonParse<T>(value: unknown, fallback: T): T {
 /**
  * Parse a JSON array column (notes, reminders, ...). Anything that is not a JSON array —
  * null, malformed text, or a legacy object — yields an empty array, so list endpoints never
- * 500 on, or try to "repair", a single odd row.
+ * 500 on, or try to "repair", a single odd row. Anything stored but unusable is reported.
  */
 export function parseJsonArray<T = unknown>(value: unknown): T[] {
-  const parsed = safeJsonParse<unknown>(value, []);
-  return Array.isArray(parsed) ? (parsed as T[]) : [];
+  const parsed = safeJsonParse<unknown>(value, null);
+  if (Array.isArray(parsed)) return parsed as T[];
+  if (parsed !== null) reportUnreadable(value);
+  return [];
+}
+
+/** Names the values only to GMs: they can hold things players must not see. */
+function addDataWarnings(response: NextResponse, excerpts: string[], role: ServerUserRole) {
+  if (excerpts.length === 0) return response;
+  const warnings = isPrivilegedRole(role)
+    ? excerpts.slice(0, 10).map((e) => `A stored value could not be read and is shown as empty: “${e}”`)
+    : [`${excerpts.length} stored values could not be read and are shown as empty. Tell your GM.`];
+  response.headers.set('x-data-warnings', encodeURIComponent(JSON.stringify(warnings)));
+  return response;
 }
 
 /**
@@ -99,7 +120,10 @@ export async function readRoute(
 ): Promise<NextResponse> {
   const authResult = await verifyRequestAuth(request);
   if ('errorResponse' in authResult) return authResult.errorResponse;
-  return withErrorHandling(() => handler(authResult.user?.role ?? null), logLabel, failureMessage);
+  const role = authResult.user?.role ?? null;
+  const excerpts: string[] = [];
+  const response = await unreadable.run(excerpts, () => withErrorHandling(() => handler(role), logLabel, failureMessage));
+  return addDataWarnings(response, excerpts, role);
 }
 
 /** POST/PUT/DELETE shape: admin and DM only. */

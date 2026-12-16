@@ -5,7 +5,7 @@ import { setViewAsPlayer } from '@/lib/viewAs';
 const originalFetch = global.fetch;
 
 beforeEach(() => {
-  global.fetch = vi.fn().mockResolvedValue({ ok: true }) as unknown as typeof fetch;
+  global.fetch = vi.fn().mockResolvedValue({ headers: new Headers(), ok: true }) as unknown as typeof fetch;
 });
 
 afterEach(() => {

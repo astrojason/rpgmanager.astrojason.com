@@ -40,6 +40,7 @@ describe('useCrudResource', () => {
 
   it('loads the list from the endpoint', async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      headers: new Headers(),
       ok: true,
       json: async () => [{ id: '1', name: 'Alpha' }],
     });
@@ -52,7 +53,7 @@ describe('useCrudResource', () => {
   });
 
   it('surfaces a load error when the list fetch fails', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) });
+    global.fetch = vi.fn().mockResolvedValue({ headers: new Headers(), ok: false, json: async () => ({}) });
 
     const { result } = renderHook(
       () => useCrudResource<Widget>(baseConfig({ loadErrorMessage: 'Failed to load widgets' })),
@@ -64,7 +65,7 @@ describe('useCrudResource', () => {
   });
 
   it('walks through create/edit/view/cancel state transitions', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
+    global.fetch = vi.fn().mockResolvedValue({ headers: new Headers(), ok: true, json: async () => [] });
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -94,7 +95,7 @@ describe('useCrudResource', () => {
   });
 
   it('blocks save on validation failure without calling the API', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
+    global.fetch = vi.fn().mockResolvedValue({ headers: new Headers(), ok: true, json: async () => [] });
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -108,9 +109,9 @@ describe('useCrudResource', () => {
   it('creates a record, selects the server response, and shows a success message', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => [] }) // list load
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: 'srv-1', name: 'Alpha' } }) }) // POST
-      .mockResolvedValueOnce({ ok: true, json: async () => [] }); // refetch after invalidate
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] }) // list load
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ success: true, data: { id: 'srv-1', name: 'Alpha' } }) }) // POST
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] }); // refetch after invalidate
 
     global.fetch = fetchMock;
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
@@ -133,9 +134,9 @@ describe('useCrudResource', () => {
 
   it('deselects after save when selectAfterSave is false', async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => [] })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: 'srv-1', name: 'Alpha' } }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => [] });
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ success: true, data: { id: 'srv-1', name: 'Alpha' } }) })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] });
     global.fetch = fetchMock;
 
     const { result } = renderHook(
@@ -152,8 +153,8 @@ describe('useCrudResource', () => {
 
   it('surfaces a save error and keeps isSaving false afterward', async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => [] })
-      .mockResolvedValueOnce({ ok: false, text: async () => 'boom' });
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: false, text: async () => 'boom' });
     global.fetch = fetchMock;
 
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
@@ -168,8 +169,8 @@ describe('useCrudResource', () => {
 
   it('says that the reply could not be read instead of dropping it', async () => {
     global.fetch = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => [] })
-      .mockResolvedValueOnce({ ok: false, status: 502, text: async () => { throw new Error('stream cut'); } });
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: false, status: 502, text: async () => { throw new Error('stream cut'); } });
 
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -182,9 +183,9 @@ describe('useCrudResource', () => {
 
   it('opens a confirm dialog on delete and performs the DELETE request on confirm', async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => [{ id: '1', name: 'Alpha' }] })
-      .mockResolvedValueOnce({ ok: true }) // DELETE
-      .mockResolvedValueOnce({ ok: true, json: async () => [] }); // refetch
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [{ id: '1', name: 'Alpha' }] })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true }) // DELETE
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [] }); // refetch
     global.fetch = fetchMock;
 
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
@@ -207,7 +208,7 @@ describe('useCrudResource', () => {
   });
 
   it('exposes raw setSuccess/setSelected escape hatches for bespoke page flows', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
+    global.fetch = vi.fn().mockResolvedValue({ headers: new Headers(), ok: true, json: async () => [] });
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -221,8 +222,8 @@ describe('useCrudResource', () => {
 
   it('surfaces a delete error without clearing the selection', async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => [{ id: '1', name: 'Alpha' }] })
-      .mockResolvedValueOnce({ ok: false, text: async () => 'cannot delete' });
+      .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => [{ id: '1', name: 'Alpha' }] })
+      .mockResolvedValueOnce({ headers: new Headers(), ok: false, text: async () => 'cannot delete' });
     global.fetch = fetchMock;
 
     const { result } = renderHook(() => useCrudResource<Widget>(baseConfig()), { wrapper });
