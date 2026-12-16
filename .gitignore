@@ -1,53 +1,18 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
+# Shared by every app; app-specific rules live in apps/*/.gitignore
 node_modules/
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# next.js / turbopack
-/.next/
-/out/
-.vercel/
-.vercel/output/
-.turbo/
-.turbopack/
-
-# production builds
-/build
-/dist
-
-# testing / coverage
-/coverage
-/.vitest/
-
-# misc
 .DS_Store
 .idea/
 /.vscode/
-/.claude/
+.claude/
+.fallow/
+.vercel/
 *.pem
 *.log
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
+*.tsbuildinfo
 
 # env files (can opt-in for committing if needed)
 .env*
-!.env.local.example
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+!.env*.example
 
 temp/
-
 updated-design/
