@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toErrorMessage } from "@/components/ErrorBlock";
 import { CalendarData, CalendarEvent } from "@/types/interfaces";
@@ -25,14 +25,16 @@ export function useViewedDate(calendarData: CalendarData | null) {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const current = calendarData?.current;
 
-  useEffect(() => {
-    if (current) {
-      setViewYear(current.year);
-      setViewMonth(current.month);
-      setSelectedDay(current.day);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.year, current?.month, current?.day]);
+  const [followed, setFollowed] = useState<string | null>(null);
+  const dateKey = current ? `${current.year}-${current.month}-${current.day}` : null;
+
+  // Adjusting state during render, rather than in an effect.
+  if (current && dateKey !== followed) {
+    setFollowed(dateKey);
+    setViewYear(current.year);
+    setViewMonth(current.month);
+    setSelectedDay(current.day);
+  }
 
   return { viewYear, setViewYear, viewMonth, setViewMonth, selectedDay, setSelectedDay };
 }
