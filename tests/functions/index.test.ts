@@ -94,15 +94,6 @@ describe('cloud functions', () => {
     ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
-  it('returns role information via checkMyRole', async () => {
-    getUserMock.mockResolvedValueOnce({ customClaims: { role: 'dm' }, metadata: {} });
-    const { checkMyRoleHandler } = await import('../../functions/src/index');
-
-    const res = await checkMyRoleHandler({ auth: { uid: 'u1', token: { email: 'a@test.com', role: 'dm' } } } as any);
-
-    expect(res).toMatchObject({ uid: 'u1', role: 'dm' });
-  });
-
   it('lists users for admin only', async () => {
     listUsersMock.mockResolvedValueOnce({
       users: [

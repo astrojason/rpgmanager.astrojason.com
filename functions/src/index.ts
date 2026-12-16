@@ -70,27 +70,6 @@ export const assignPlayerRoleHandler = async (request: any) => {
 };
 export const assignPlayerRole = onCall(assignPlayerRoleHandler);
 
-// Function to check current user's role and claims
-export const checkMyRoleHandler = async (request: any) => {
-    if (!request.auth) {
-        throw new HttpsError('unauthenticated', 'Must be authenticated');
-    }
-
-    // Get user data from Firebase Auth
-    const user = await authClient.getUser(request.auth.uid);
-
-    return {
-        uid: request.auth.uid,
-        email: request.auth.token.email,
-        role: user.customClaims?.role || 'No role assigned',
-        allClaims: user.customClaims || {},
-        tokenClaims: {
-            role: request.auth.token.role || 'No role in token'
-        }
-    };
-};
-export const checkMyRole = onCall(checkMyRoleHandler);
-
 export const setUserRoleHandler = async (request: any) => {
     // Check if the caller is an admin
     if (!request.auth || request.auth.token.role !== 'admin') {
