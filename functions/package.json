@@ -1,6 +1,6 @@
 {
   "name": "functions",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "scripts": {
     "lint": "exit 0",
     "build": "tsc",
@@ -16,7 +16,7 @@
   },
   "main": "lib/index.js",
   "dependencies": {
-    "firebase-admin": "^12.6.0",
+    "firebase-admin": "^14.7.0",
     "firebase-functions": "^7.4.1"
   },
   "devDependencies": {
