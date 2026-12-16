@@ -7,7 +7,7 @@ import { toErrorMessage } from "@/components/ErrorBlock";
 
 interface ConfirmState {
   message: string;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 export interface UseCrudResourceConfig<T> {
@@ -147,7 +147,6 @@ export function useCrudResource<T>(config: UseCrudResourceConfig<T>) {
     setConfirmState({
       message: deleteConfirmMessage(item),
       onConfirm: async () => {
-        setConfirmState(null);
         try {
           const res = await authFetch(deleteUrl(item), { method: "DELETE" });
           if (!res.ok) {
@@ -159,6 +158,8 @@ export function useCrudResource<T>(config: UseCrudResourceConfig<T>) {
           showSuccess(deleteSuccessMessage);
         } catch (e) {
           setError(toErrorMessage(e));
+        } finally {
+          setConfirmState(null);
         }
       },
     });

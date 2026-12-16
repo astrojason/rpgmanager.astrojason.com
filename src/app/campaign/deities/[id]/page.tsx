@@ -23,7 +23,7 @@ export default function DeityDetailPage() {
   const router = useRouter();
 
   const [error, setError] = useState<string | null>(null);
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void | Promise<void> } | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingDeity, setEditingDeity] = useState<Partial<Deity>>({});
 
@@ -55,8 +55,8 @@ export default function DeityDetailPage() {
     setConfirmState({
       message: "Are you sure you want to delete this deity?",
       onConfirm: async () => {
-        setConfirmState(null);
         if (await actions.remove(deity.id)) router.push("/campaign/deities");
+        else setConfirmState(null);
       },
     });
   };

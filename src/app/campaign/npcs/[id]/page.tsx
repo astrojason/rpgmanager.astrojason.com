@@ -22,7 +22,7 @@ export default function NPCDetailPage() {
   const router = useRouter();
 
   const [error, setError] = useState<string>("");
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void | Promise<void> } | null>(null);
   const [editingNPC, setEditingNPC] = useState<Partial<NPC>>({});
   const [showEditForm, setShowEditForm] = useState(false);
   const [showFullImage, setShowFullImage] = useState(false);
@@ -77,8 +77,8 @@ export default function NPCDetailPage() {
     setConfirmState({
       message: "Are you sure you want to delete this NPC?",
       onConfirm: async () => {
-        setConfirmState(null);
         if (await actions.remove(npc.id)) router.push("/campaign/npcs");
+        else setConfirmState(null);
       },
     });
   };

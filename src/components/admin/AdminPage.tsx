@@ -23,7 +23,7 @@ export function crudPageProps(
     setError: (error: string) => void;
     queryError: Error | null;
     success: string;
-    confirmState: { message: string; onConfirm: () => void } | null;
+    confirmState: { message: string; onConfirm: () => void | Promise<void> } | null;
     closeConfirm: () => void;
   },
   ...otherErrors: string[]
@@ -46,7 +46,7 @@ interface AdminPageProps {
   errors: Array<string | undefined>;
   onDismissError: () => void;
   success: string;
-  confirmState: { message: string; onConfirm: () => void } | null;
+  confirmState: { message: string; onConfirm: () => void | Promise<void> } | null;
   onCancelConfirm: () => void;
   /** Shown between the messages and the two columns. */
   banner?: ReactNode;

@@ -1,5 +1,7 @@
 ## Bugs
 
+- [ ] NPC review "Reset" clears progress without asking
+- [ ] Lint: 8 errors and 1 warning
 
 
 ## Features

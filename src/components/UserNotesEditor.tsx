@@ -16,7 +16,7 @@ import ConfirmModal from './ConfirmModal';
 
 interface UserNotesEditorProps {
   notes: UserNote[];
-  onChange: (notes: UserNote[]) => void;
+  onChange: (notes: UserNote[]) => void | Promise<void>;
   className?: string;
   currentUser?: User | string | null;
   isAdmin?: boolean;
@@ -40,7 +40,7 @@ export default function UserNotesEditor({
   const [editingContent, setEditingContent] = useState("");
   const [newNote, setNewNote] = useState("");
   const [isAddingNote, setIsAddingNote] = useState(false);
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void | Promise<void> } | null>(null);
 
   const canEdit = (note: UserNote) => {
     const uid = getUid();
@@ -82,10 +82,9 @@ export default function UserNotesEditor({
     if (!getUid() || !canEdit(note)) return;
     setConfirmState({
       message: "Are you sure you want to delete this note?",
-      onConfirm: () => {
+      onConfirm: async () => {
+        await onChange(notes.filter((_, i) => i !== index));
         setConfirmState(null);
-        const updatedNotes = notes.filter((_, i) => i !== index);
-        onChange(updatedNotes);
       },
     });
   };

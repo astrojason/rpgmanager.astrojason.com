@@ -21,7 +21,7 @@ export default function ItemDetailPage() {
   const router = useRouter();
 
   const [error, setError] = useState<string>("");
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void | Promise<void> } | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Partial<Item>>({});
 
@@ -61,8 +61,8 @@ export default function ItemDetailPage() {
     setConfirmState({
       message: "Are you sure you want to delete this item?",
       onConfirm: async () => {
-        setConfirmState(null);
         if (await actions.remove(item.id)) router.push("/campaign/items");
+        else setConfirmState(null);
       },
     });
   };
