@@ -21,6 +21,13 @@ const SOURCES = [
 ] as const;
 
 /** Cmd/Ctrl+K palette: one box that searches every kind of campaign record. */
+// Kept outside the component so the result is only rebuilt when a query changes.
+function combineSources(results: { data?: unknown[]; isPending: boolean }[]) {
+  const sources: Record<string, unknown> = {};
+  SOURCES.forEach(([key], i) => { sources[key] = results[i].data ?? []; });
+  return { pending: results.some(r => r.isPending), sources: sources as SearchSources };
+}
+
 export default function GlobalSearch() {
   const router = useRouter();
   const pathname = usePathname();
@@ -46,21 +53,15 @@ export default function GlobalSearch() {
   }, []);
 
   // Data is only fetched once the palette is opened, and shares the cache the pages use.
-  const results = useQueries({
+  const { pending, sources } = useQueries({
     queries: SOURCES.map(([, url]) => ({
       queryKey: [url],
       queryFn: () => fetchJson<unknown[]>(url),
       enabled: open,
     })),
+    combine: combineSources,
   });
-  const loading = open && results.some(r => r.isPending);
-
-  const sources = useMemo(() => {
-    const out: Record<string, unknown> = {};
-    SOURCES.forEach(([key], i) => { out[key] = results[i].data ?? []; });
-    return out as SearchSources;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, results.map(r => r.data));
+  const loading = open && pending;
 
   const hits = useMemo(() => searchEntities(sources, query), [sources, query]);
 
