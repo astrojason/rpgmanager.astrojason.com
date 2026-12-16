@@ -100,11 +100,7 @@ export function formatNoteTimestamp(note: UserNote): string {
         return '';
     }
 
-    try {
-        return new Date(note.timestamp).toLocaleString();
-    } catch {
-        return '';
-    }
+    return new Date(note.timestamp).toLocaleString();
 }
 
 export function migrateQuestToNewFormat(quest: Quest): Omit<Quest, 'notes'> & { notes: UserNote[] } {

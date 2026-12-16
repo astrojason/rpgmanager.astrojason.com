@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { pushQueryError } from '@/lib/queryClient';
 
 interface ReferrerInfo {
     label: string;
@@ -39,7 +40,8 @@ function parseReferrer(referrer: string): ReferrerInfo {
             return defaultReferrer;
         }
     } catch {
-        console.warn('Invalid referrer URL:', referrer);
+        // Deferred: this runs while rendering, and the error store notifies its subscribers at once.
+        queueMicrotask(() => pushQueryError(`The back link could not use this address: ${referrer}`));
     }
 
     return defaultReferrer;

@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
+import { clearQueryErrors, getQueryErrors } from '@/lib/queryClient';
 import { getDefaultBackInfo, usePageTracking, useReferrerInfo } from '@/utils/referrerTracking';
 
 describe('referrer tracking helpers', () => {
+  it('shows an unreadable referrer address as an error', async () => {
+    clearQueryErrors();
+    Object.defineProperty(document, 'referrer', { value: 'not a url', configurable: true });
+    const { result } = renderHook(() => useReferrerInfo());
+    expect(result.current.url).toBe('/campaign');
+    await waitFor(() => expect(getQueryErrors().map((e) => e.message).join()).toContain('not a url'));
+  });
+
   it('returns sensible defaults for known page types', () => {
     expect(getDefaultBackInfo('npcs')).toEqual({ label: 'NPCs', url: '/campaign/npcs' });
     expect(getDefaultBackInfo('pcs')).toEqual({ label: 'PCs', url: '/campaign/pcs' });
