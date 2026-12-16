@@ -1,5 +1,6 @@
 "use client";
 
+import DeityFormModal from "@/components/campaign/DeityFormModal";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -7,16 +8,9 @@ import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import Image from "next/image";
 import { Deity } from "@/types/interfaces";
-import MarkdownEditor from "@/components/MarkdownEditor";
 import { authFetch } from "@/utils/authFetch";
 import { safeImageSrc } from "@/utils/sanitize";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
-
-const ALIGNMENTS = [
-  "Lawful Good", "Neutral Good", "Chaotic Good",
-  "Lawful Neutral", "True Neutral", "Chaotic Neutral",
-  "Lawful Evil", "Neutral Evil", "Chaotic Evil",
-];
 
 function alignmentChipClass(alignment?: string): string {
   const a = (alignment || "").toLowerCase();
@@ -96,85 +90,18 @@ export default function DeitiesPage() {
 
   return (
     <>
-      {/* Admin add modal */}
       {showAddForm && isAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-grim-backdrop/75"
-          onClick={() => { setShowAddForm(false); setEditingDeity({}); }}
-        >
-          <div
-            className="bg-grim-bg-2 border border-grim-line-2 w-full overflow-y-auto m-4 p-8"
-            style={{ maxWidth: 640, maxHeight: "90vh" }}
-            onClick={e => e.stopPropagation()}
-          >
-            <h2 className="font-head text-2xl text-grim-gold tracking-wider-2 uppercase mt-0 mx-0 mb-6">
-              Record New Divinity
-            </h2>
-            <form
-              onSubmit={e => { e.preventDefault(); handleAddDeity(editingDeity); }}
-              className="flex flex-col gap-4"
-            >
-              <div className="grid grid-cols-2 gap-3">
-                {([
-                  { label: "Name", field: "name" as keyof Deity, full: false },
-                  { label: "Pronunciation", field: "pronunciation" as keyof Deity, full: false },
-                  { label: "Domain", field: "domain" as keyof Deity, full: false },
-                  { label: "Image URL", field: "image" as keyof Deity, full: true },
-                ] as { label: string; field: keyof Deity; full: boolean }[]).map(({ label, field, full }) => (
-                  <div key={field} className={full ? "col-span-full" : ""}>
-                    <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">{label}</label>
-                    <input
-                      type="text"
-                      value={(editingDeity[field] as string) || ""}
-                      onChange={e => setEditingDeity({ ...editingDeity, [field]: e.target.value })}
-                      className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Alignment</label>
-                  <select
-                    value={editingDeity.alignment || ""}
-                    onChange={e => setEditingDeity({ ...editingDeity, alignment: e.target.value })}
-                    className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                  >
-                    <option value="">— Unknown —</option>
-                    {ALIGNMENTS.map(a => <option key={a} value={a}>{a}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Status</label>
-                  <select
-                    value={editingDeity.status || "active"}
-                    onChange={e => setEditingDeity({ ...editingDeity, status: e.target.value })}
-                    className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                  >
-                    <option value="active">Active</option>
-                    <option value="forgotten">Forgotten</option>
-                    <option value="dead">Dead</option>
-                    <option value="ascendant">Ascendant</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Description</label>
-                <MarkdownEditor value={editingDeity.description || ""} onChange={v => setEditingDeity({ ...editingDeity, description: v })} rows={4} label="Description" linkEntities={deities.map(d => ({ id: String(d.id), name: d.name, type: 'deity' as const, url: `/campaign/deities/${d.id}` }))} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">GM Notes</label>
-                <MarkdownEditor value={editingDeity.gm_notes || ""} onChange={v => setEditingDeity({ ...editingDeity, gm_notes: v })} rows={4} label="GM Notes" linkEntities={deities.map(d => ({ id: String(d.id), name: d.name, type: 'deity' as const, url: `/campaign/deities/${d.id}` }))} />
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer font-head text-lg text-grim-ink-2 tracking-wider">
-                <input type="checkbox" checked={Boolean(editingDeity.hidden)} onChange={e => setEditingDeity({ ...editingDeity, hidden: e.target.checked })} className="accent-grim-ember" />
-                Hidden from players
-              </label>
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-grim-line">
-                <button type="button" className="grim-btn is-ghost" onClick={() => { setShowAddForm(false); setEditingDeity({}); }}>Cancel</button>
-                <button type="submit" className="grim-btn is-ember">Record Divinity</button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <DeityFormModal
+          title="Record New Divinity"
+          submitLabel="Record Divinity"
+          value={editingDeity}
+          onChange={setEditingDeity}
+          linkEntities={deities.map(d => ({ id: String(d.id), name: d.name, type: 'deity' as const, url: `/campaign/deities/${d.id}` }))}
+          error={error}
+          onDismissError={() => setError(null)}
+          onSubmit={() => handleAddDeity(editingDeity)}
+          onClose={() => { setShowAddForm(false); setEditingDeity({}); }}
+        />
       )}
 
       {/* DEITY LIST */}
