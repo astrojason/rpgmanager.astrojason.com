@@ -35,4 +35,13 @@ describe('ConfirmModal', () => {
     fireEvent.click(button(/confirm/i));
     expect(button(/confirm/i)).toBeEnabled();
   });
+
+  it('keeps the dialog open when its failure toast is dismissed', async () => {
+    const onCancel = vi.fn();
+    render(<ConfirmModal message="Delete?" onConfirm={vi.fn().mockRejectedValue(new Error('disk full'))} onCancel={onCancel} />);
+    fireEvent.click(button(/confirm/i));
+    fireEvent.click(await screen.findByRole('button', { name: /dismiss error/i }));
+    expect(screen.queryByText(/disk full/)).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
 });

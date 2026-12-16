@@ -1,5 +1,6 @@
 "use client";
 
+import ErrorBlock from "@/components/ErrorBlock";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/firebase/client";
@@ -120,7 +121,7 @@ export default function AuthPage() {
             className="bg-grim-bg-2 border border-grim-line-2 text-grim-ink font-body text-xl py-2.5 px-3.5 outline-none"
             style={{ borderRadius: 1 }}
           />
-          {error && <div className="text-grim-blood-2 text-lg font-mono">{error}</div>}
+          {error && <ErrorBlock error={error} onDismiss={() => setError("")} />}
           <button type="submit" disabled={loading} className="grim-btn is-ember justify-center py-3 px-3.5 text-lg">
             {loading || assigningRole ? "Loading..." : mode === "signin" ? "Enter the Codex" : "Sign Up"}
           </button>

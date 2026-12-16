@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { PC } from "@/types/interfaces";
 import { fetchJson } from '@/utils/fetchJson';
+import ErrorBlock from "@/components/ErrorBlock";
+import SuccessBlock from "@/components/SuccessBlock";
 import { UserRow,RoleDescriptions } from "./parts";
 import { getInitials,getRoleChipClass,getRoleGlyph,ROLES } from "./roles";
 import { useUserEditor,useUserList } from "./useUserAdmin";
@@ -34,22 +36,8 @@ export default function UserManagementPage() {
         </button>
       </header>
 
-      {/* Error banner */}
-      {error && (
-        <div
-          className="border border-grim-blood-2 text-grim-error-text py-3 px-4 mb-4 font-body text-lg"
-          style={{ background: "oklch(0.25 0.12 22 / 0.4)" }}
-        >
-          {error}
-        </div>
-      )}
-
-      {/* Success banner */}
-      {success && (
-        <div className="bg-grim-success-bg border border-grim-moss text-grim-moss py-3 px-4 mb-4 font-body text-lg">
-          {success}
-        </div>
-      )}
+      {error && <ErrorBlock error={error} onDismiss={() => list.setError("")} />}
+      <SuccessBlock message={success} />
 
       {/* Role descriptions */}
       <RoleDescriptions />

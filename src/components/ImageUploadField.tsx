@@ -84,11 +84,7 @@ export default function ImageUploadField({
           }}
         />
       </div>
-      {error && (
-        <div className="mt-2">
-          <ErrorBlock error={error} onDismiss={() => setError(null)} />
-        </div>
-      )}
+      {error && <ErrorBlock error={error} onDismiss={() => setError(null)} />}
     </div>
   );
 }

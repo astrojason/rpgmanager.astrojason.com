@@ -1,6 +1,5 @@
 ## Bugs
 
-- [ ] Errors and confirmations appear inline instead of as toasts
 - [ ] Tag picker rows are not striped
 - [ ] Admin save/delete drops the server message if it cannot be read
 - [ ] A failed role lookup is silent

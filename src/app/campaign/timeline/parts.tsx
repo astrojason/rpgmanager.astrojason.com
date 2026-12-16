@@ -1,5 +1,6 @@
 "use client";
 
+import ErrorBlock from "@/components/ErrorBlock";
 import ReactMarkdown from "react-markdown";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import type { Dispatch,SetStateAction } from "react";
@@ -138,9 +139,7 @@ export function NewEventForm({ isCreating, newEvent, setNewEvent, setCreateError
               <MarkdownEditor value={newEvent.gm_notes ?? ""} onChange={v => setNewEvent(p => ({ ...p, gm_notes: v }))} label="GM Notes (DM only)" rows={3} />
             </div>
           )}
-          {createError && (
-            <div className="grim-mono text-sm text-grim-blood-2 tracking-wider-2">{createError}</div>
-          )}
+          {createError && <ErrorBlock error={createError} onDismiss={() => setCreateError("")} />}
           <div className="flex justify-end gap-2">
             <button className="grim-btn is-ghost" onClick={() => { setIsCreating(false); setNewEvent({ ...BLANK_EVENT }); setCreateError(""); }}>Cancel</button>
             <button className="grim-btn is-ember" onClick={handleCreate} disabled={!newEvent.title.trim() || !newEvent.date.trim()}>Inscribe</button>
@@ -238,9 +237,7 @@ function EditEventForm({ editingEvent, setEditingEvent, isDM, editError, setEdit
             <MarkdownEditor value={editingEvent.gm_notes ?? ""} onChange={v => setEditingEvent(p => p ? { ...p, gm_notes: v } : p)} label="GM Notes (DM only)" rows={3} />
           </div>
         )}
-        {editError && (
-          <div className="grim-mono text-sm text-grim-blood-2 tracking-wider-2">{editError}</div>
-        )}
+        {editError && <ErrorBlock error={editError} onDismiss={() => setEditError("")} />}
         <div className="flex justify-end gap-2">
           <button className="grim-btn is-ghost" onClick={() => { setEditingId(null); setEditingEvent(null); setEditError(""); }}>Cancel</button>
           <button className="grim-btn is-ember" onClick={handleSaveEdit} disabled={!editingEvent.title.trim() || !editingEvent.date.trim()}>Save</button>

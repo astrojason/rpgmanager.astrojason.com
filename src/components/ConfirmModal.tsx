@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ErrorBlock from "@/components/ErrorBlock";
 
 interface ConfirmModalProps {
   message: string;
@@ -32,7 +33,7 @@ export default function ConfirmModal({ message, onConfirm, onCancel }: ConfirmMo
     <div className="grim-modal-backdrop" onClick={cancel}>
       <div className="grim-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-busy={busy}>
         <p className="grim-modal-message">{message}</p>
-        {failure && <p className="text-grim-blood-2 font-mono text-sm mb-3 select-all">{failure}</p>}
+        {failure && <ErrorBlock error={failure} onDismiss={() => setFailure("")} />}
         <div className="grim-modal-actions">
           <button className="grim-btn is-ghost" onClick={cancel} disabled={busy}>Cancel</button>
           <button className="grim-btn is-blood" onClick={confirm} disabled={busy}>

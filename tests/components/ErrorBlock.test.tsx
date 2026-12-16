@@ -28,8 +28,11 @@ describe('ErrorBlock', () => {
     vi.unstubAllGlobals();
   });
 
-  it('does not render dismiss button when onDismiss not provided', () => {
-    render(<ErrorBlock error="test error" />);
-    expect(screen.queryByRole('button', { name: /dismiss/i })).toBeNull();
+  it('is a toast that can be dismissed even without a handler', () => {
+    const { container } = render(<ErrorBlock error="test error" />);
+    expect(container).toBeEmptyDOMElement();
+    expect(document.getElementById('toast-stack')).toHaveTextContent('test error');
+    fireEvent.click(screen.getByRole('button', { name: /dismiss/i }));
+    expect(screen.queryByText('test error')).toBeNull();
   });
 });

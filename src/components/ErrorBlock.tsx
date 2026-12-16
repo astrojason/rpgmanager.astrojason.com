@@ -1,13 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import Toast from "@/components/Toast";
 
 interface ErrorBlockProps {
   error: string;
   onDismiss?: () => void;
 }
 
+/** A copyable error toast. It stays until it is dismissed. */
 export default function ErrorBlock({ error, onDismiss }: ErrorBlockProps) {
+  return <ErrorToast key={error} error={error} onDismiss={onDismiss} />;
+}
+
+function ErrorToast({ error, onDismiss }: ErrorBlockProps) {
+  const [dismissed, setDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [copyFailure, setCopyFailure] = useState("");
@@ -23,8 +30,11 @@ export default function ErrorBlock({ error, onDismiss }: ErrorBlockProps) {
     }
   };
 
+  if (dismissed) return null;
+
   return (
-    <div role="alert" className="bg-grim-error-bg border border-grim-blood-2 px-3.5 py-3 mb-4">
+    <Toast>
+    <div role="alert" className="bg-grim-error-bg border border-grim-blood-2 px-3.5 py-3">
       <div className="flex justify-between items-center mb-2">
         <span className="font-mono text-sm tracking-widest-2 uppercase text-grim-blood-2">
           Error
@@ -38,16 +48,14 @@ export default function ErrorBlock({ error, onDismiss }: ErrorBlockProps) {
           >
             {copied ? "Copied ✓" : "Copy"}
           </button>
-          {onDismiss && (
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="grim-btn is-ghost text-sm py-0.5 px-2"
-              aria-label="Dismiss error"
-            >
-              Dismiss ✕
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => (onDismiss ? onDismiss() : setDismissed(true))}
+            className="grim-btn is-ghost text-sm py-0.5 px-2"
+            aria-label="Dismiss error"
+          >
+            Dismiss ✕
+          </button>
         </div>
       </div>
       <pre className="m-0 font-mono text-base text-grim-error-text whitespace-pre-wrap break-words select-all leading-normal">
@@ -55,6 +63,7 @@ export default function ErrorBlock({ error, onDismiss }: ErrorBlockProps) {
       </pre>
       {copyFailure && <p className="mt-2 mb-0 font-mono text-sm text-grim-error-text">{copyFailure}</p>}
     </div>
+    </Toast>
   );
 }
 
