@@ -1,81 +1,20 @@
 "use client";
 
-import { useState,useEffect,useMemo } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
-import { CalendarData,CalendarEvent } from "@/types/interfaces";
-import { authFetch } from "@/utils/authFetch";
-import { fetchJson } from '@/utils/fetchJson';
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
-import { toErrorMessage } from "@/components/ErrorBlock";
-import { eventSpanInMonth,getCategoryColor } from "@/utils/calendar";
+import { getCategoryColor } from "@/utils/calendar";
 import { TENDAY_NAMES,MOON_ORDINALS,Chronicle,MonthRibbons,PageHeader,SetCurrentDate,TopBar } from "./parts";
 import { GridAndRail } from "./gridParts";
+import { useCalendarData, useMonthEvents, useSetCurrentDate, useViewedDate } from "./useCalendarPage";
 
 export default function CalendarPage() {
-  const [viewYear, setViewYear] = useState<number>(427);
-  const [viewMonth, setViewMonth] = useState<number>(1);
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const [editingDate, setEditingDate] = useState(false);
-  const [dateForm, setDateForm] = useState({ day: 0, month: 0, year: 0 });
-  const [savingDate, setSavingDate] = useState(false);
-  const [dateError, setDateError] = useState<string | null>(null);
   const isAdmin = useIsAdmin();
-  const queryClient = useQueryClient();
-
   usePageTracking();
 
-  const { data: calendarData = null, isPending: loading } = useQuery<CalendarData | null>({
-    queryKey: ['/api/data/calendar'],
-    queryFn: () => fetchJson('/api/data/calendar'),
-  });
-
-  useEffect(() => {
-    if (calendarData?.current) {
-      setViewYear(calendarData.current.year);
-      setViewMonth(calendarData.current.month);
-      setSelectedDay(calendarData.current.day);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calendarData?.current?.year, calendarData?.current?.month, calendarData?.current?.day]);
-
-  const handleSaveCurrentDate = async () => {
-    if (!calendarData) return;
-    setSavingDate(true);
-    setDateError(null);
-    try {
-      const res = await authFetch('/api/data/calendar', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...calendarData, current: dateForm }),
-      });
-      if (!res.ok) throw new Error(`Failed to save date (${res.status})`);
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/calendar'] });
-      setEditingDate(false);
-    } catch (e) {
-      setDateError(toErrorMessage(e));
-    } finally {
-      setSavingDate(false);
-    }
-  };
-
-  // Must be before early returns to satisfy Rules of Hooks
-  const monthEvents = useMemo(() => {
-    if (!calendarData) return [];
-    const { events, static: staticData } = calendarData;
-    const months = staticData.months;
-    const weekdays = staticData.weekdays;
-    const colCount = weekdays.length || 10;
-    const daysInMonth = months[viewMonth - 1]?.length || 40;
-    return events
-      .filter((e) => !e.dmOnly)
-      .map((e) => {
-        const span = eventSpanInMonth(e, viewMonth, viewYear, daysInMonth);
-        if (!span) return null;
-        return { event: e, span, monthLong: span[0] === 1 && span[1] === daysInMonth };
-      })
-      .filter(Boolean) as { event: CalendarEvent; span: [number, number]; monthLong: boolean }[];
-  }, [calendarData, viewMonth, viewYear]);
+  const { calendarData, loading } = useCalendarData();
+  const { viewYear, setViewYear, viewMonth, setViewMonth, selectedDay, setSelectedDay } = useViewedDate(calendarData);
+  const { editingDate, setEditingDate, dateForm, setDateForm, savingDate, dateError, setDateError, handleSaveCurrentDate } = useSetCurrentDate(calendarData);
+  const monthEvents = useMonthEvents(calendarData, viewMonth, viewYear);
 
   if (loading) {
     return (
