@@ -32,6 +32,8 @@ python ingest.py
 
 ## Development
 
+Copy `tauri-app/.env.example` to `tauri-app/.env` and set `VITE_TURSO_TOKEN` (used by the Links tab).
+
 ```bash
 cd tauri-app
 npm install

@@ -24,9 +24,11 @@ const LINKS_ENTITY_DIRS = {
 
 // ── RPGManager / Turso (direct — no server dependency) ───────────────────
 const TURSO_URL   = 'https://rpgmanager-astrojason.aws-us-west-2.turso.io';
-const TURSO_TOKEN = 'REMOVED_TURSO_TOKEN';
+// Read from tauri-app/.env when the app is built; never commit the token.
+const TURSO_TOKEN = import.meta.env.VITE_TURSO_TOKEN;
 
 async function tursoQuery(sql) {
+  if (!TURSO_TOKEN) throw new Error('VITE_TURSO_TOKEN is not set: add it to tauri-app/.env and rebuild the app');
   const res = await fetch(`${TURSO_URL}/v2/pipeline`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${TURSO_TOKEN}`, 'Content-Type': 'application/json' },
@@ -41,6 +43,7 @@ async function tursoQuery(sql) {
 }
 
 async function tursoExecute(sql, args = []) {
+  if (!TURSO_TOKEN) throw new Error('VITE_TURSO_TOKEN is not set: add it to tauri-app/.env and rebuild the app');
   const mapped = args.map(v =>
     v === null || v === undefined ? { type: 'null' } :
     typeof v === 'number'        ? { type: 'integer', value: String(v) } :
