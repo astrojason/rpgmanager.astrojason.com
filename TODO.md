@@ -5,7 +5,6 @@
 
 ## Enhancements
 
-- [ ] Remove unused dev dependencies (root and `functions/`)
 - [ ] De-duplicate API route handlers
 - [ ] De-duplicate admin data pages
 - [ ] De-duplicate campaign list/detail pages
