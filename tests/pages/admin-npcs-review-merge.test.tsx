@@ -56,6 +56,12 @@ describe('admin NPC review mode', () => {
     expect(screen.queryByText(/Reviewing/)).not.toBeInTheDocument();
 
     press('Reset');
+    press('Cancel');
+    expect(store.has('npcReviewDoneIds')).toBe(true);
+
+    press('Reset');
+    expect(screen.getByRole('dialog')).toHaveTextContent('2 NPCs marked done');
+    press('Confirm');
     expect(store.has('npcReviewDoneIds')).toBe(false);
     expect(screen.getByText('Review progress reset')).toBeInTheDocument();
   });

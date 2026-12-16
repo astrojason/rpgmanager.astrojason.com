@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ConfirmModal from "@/components/ConfirmModal";
 import { useQuery } from "@tanstack/react-query";
 import AdminPage, { AdminLoading, crudPageProps } from "@/components/admin/AdminPage";
 import { AdminList, AdminRow, RowActions, RowMeta, RowTitle } from "@/components/admin/AdminList";
@@ -90,13 +91,23 @@ export default function NPCsManagementPage() {
 type Review = ReturnType<typeof useNpcReview>;
 
 function HeaderActions({ review, onCreate }: { review: Review; onCreate: () => void }) {
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const reset = () => { review.reset(); setConfirmingReset(false); };
+
   return (
     <>
+      {confirmingReset && (
+        <ConfirmModal
+          message={`Clear review progress? ${review.doneCount} ${review.doneCount === 1 ? "NPC" : "NPCs"} marked done will be forgotten.`}
+          onConfirm={reset}
+          onCancel={() => setConfirmingReset(false)}
+        />
+      )}
       <button onClick={() => review.start(false)} className="grim-btn" title="Go item by item">Review</button>
       {review.hasProgress && (
         <>
           <button onClick={() => review.start(true)} className="grim-btn is-ember" title="Resume where you left off">Resume</button>
-          <button onClick={review.reset} className="grim-btn is-blood" title="Clear review progress">Reset</button>
+          <button onClick={() => setConfirmingReset(true)} className="grim-btn is-blood" title="Clear review progress">Reset</button>
         </>
       )}
       <button className="grim-btn is-ember" onClick={onCreate}>+ Inscribe Soul</button>
