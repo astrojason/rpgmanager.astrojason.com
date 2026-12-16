@@ -124,7 +124,7 @@ describe('NPC list page DM visibility', () => {
     renderWithClient(<NPCsPage />);
     await waitFor(() => expect(screen.queryByText(/consulting/i)).toBeNull());
     fireEvent.click(screen.getByText('+ Inscribe New'));
-    await waitFor(() => expect(screen.getByText('Roleplaying Notes')).toBeInTheDocument());
-    expect(screen.queryByText(/^Personality$/)).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('md-Roleplaying Notes')).toBeInTheDocument());
+    expect(screen.queryByTestId('md-Personality')).toBeNull();
   });
 });

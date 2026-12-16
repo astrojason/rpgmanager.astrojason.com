@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckList } from "@/components/campaign/formFields";
+import NpcFormModal from "@/components/campaign/NpcFormModal";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
@@ -8,7 +10,6 @@ import { useIsAdmin } from "@/utils/adminCheck";
 import { useIsDM } from "@/utils/role";
 import Image from "next/image";
 import { NPC, Faction, Deity, UserNote, SessionRecap, PC, Item, Location } from "@/types/interfaces";
-import MarkdownEditor from "@/components/MarkdownEditor";
 import { renderMarkdownWithLinks, AutoLinkEntity } from "@/utils/markdown";
 import UserNotesEditor from "@/components/UserNotesEditor";
 import ErrorBlock, { toErrorMessage } from "@/components/ErrorBlock";
@@ -25,13 +26,11 @@ export default function NPCDetailPage() {
   const router = useRouter();
 
   const [error, setError] = useState<string>("");
-  const [isSaving, setIsSaving] = useState(false);
   const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
   const [editingNPC, setEditingNPC] = useState<Partial<NPC>>({});
   const [showEditForm, setShowEditForm] = useState(false);
   const [showFullImage, setShowFullImage] = useState(false);
   const [dmMode, setDmMode] = useState(false);
-  const [linkedNpcSearch, setLinkedNpcSearch] = useState("");
 
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
@@ -95,7 +94,6 @@ export default function NPCDetailPage() {
   };
 
   const handleSaveNPC = async (data: Partial<NPC>) => {
-    setIsSaving(true);
     setError("");
     try {
       const response = await authFetch("/api/data/npcs", {
@@ -114,8 +112,6 @@ export default function NPCDetailPage() {
       setEditingNPC({});
     } catch (e) {
       setError(toErrorMessage(e));
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -209,157 +205,35 @@ export default function NPCDetailPage() {
     ...allDeities.map(d => ({ id: String(d.id), name: d.name, type: 'deity' as const, url: `/campaign/deities/${d.id}` })),
   ];
 
+  const linkableNpcs = allNpcs
+    .filter(n => String(n.id) !== id)
+    .map(n => ({ id: String(n.id), name: n.name || n.aka || n.display_name || `#${n.id}` }))
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+
   return (
     <>
-      {/* Admin edit modal */}
       {showEditForm && isAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-grim-backdrop/75"
-          onClick={() => { setShowEditForm(false); setEditingNPC({}); }}
+        <NpcFormModal
+          title="Edit Dossier"
+          submitLabel="Save Changes"
+          value={editingNPC}
+          onChange={setEditingNPC}
+          linkEntities={linkEntities}
+          userId={userId}
+          isAdmin={isAdmin}
+          error={error}
+          onDismissError={() => setError("")}
+          onSubmit={() => handleSaveNPC(editingNPC)}
+          onClose={() => { setShowEditForm(false); setEditingNPC({}); setError(""); }}
         >
-          <div
-            className="bg-grim-bg-2 border border-grim-line-2 max-w-160 w-full overflow-y-auto m-4 p-8"
-            style={{ maxHeight: "90vh" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="font-head text-2xl text-grim-gold tracking-wider-2 uppercase mt-0 mx-0 mb-6">
-              Edit Dossier
-            </h2>
-            <form
-              onSubmit={(e) => { e.preventDefault(); handleSaveNPC(editingNPC); }}
-              className="flex flex-col gap-4"
-            >
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { label: "Name", field: "name" as keyof NPC },
-                  { label: "AKA / Alias", field: "aka" as keyof NPC },
-                  { label: "Pronunciation", field: "pronunciation" as keyof NPC },
-                  { label: "Race", field: "race" as keyof NPC },
-                  { label: "Location", field: "location" as keyof NPC },
-                  { label: "Display Name (when name hidden)", field: "display_name" as keyof NPC },
-                  { label: "Image URL", field: "image" as keyof NPC },
-                ].map(({ label, field }) => (
-                  <div key={field} className={field === "image" || field === "display_name" ? "col-span-full" : ""}>
-                    <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">{label}</label>
-                    <input
-                      type="text"
-                      value={(editingNPC[field] as string) || ""}
-                      onChange={(e) => setEditingNPC({ ...editingNPC, [field]: e.target.value })}
-                      className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Gender</label>
-                  <select
-                    value={editingNPC.gender || ""}
-                    onChange={(e) => setEditingNPC({ ...editingNPC, gender: e.target.value })}
-                    className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                  >
-                    <option value="">Select Gender</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Non-binary">Non-binary</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Status</label>
-                  <select
-                    value={editingNPC.status || "Alive"}
-                    onChange={(e) => setEditingNPC({ ...editingNPC, status: e.target.value as "Alive" | "Deceased" | "Unknown" })}
-                    className="w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none"
-                  >
-                    <option value="Alive">Alive</option>
-                    <option value="Deceased">Deceased</option>
-                    <option value="Unknown">Unknown</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Description</label>
-                <MarkdownEditor value={editingNPC.description || ""} onChange={(v) => setEditingNPC({ ...editingNPC, description: v })} rows={4} label="Description" linkEntities={linkEntities} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Background</label>
-                <MarkdownEditor value={editingNPC.background || ""} onChange={(v) => setEditingNPC({ ...editingNPC, background: v })} rows={5} label="Background" linkEntities={linkEntities} />
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Roleplaying Notes</label>
-                <MarkdownEditor value={editingNPC.roleplaying_notes || ""} onChange={(v) => setEditingNPC({ ...editingNPC, roleplaying_notes: v })} rows={4} label="Roleplaying Notes" linkEntities={linkEntities} />
-              </div>
-              <div>
-                <UserNotesEditor notes={editingNPC.notes || []} onChange={(notes) => setEditingNPC({ ...editingNPC, notes })} currentUser={userId} isAdmin={isAdmin} className="mt-2" linkEntities={linkEntities} />
-              </div>
-              <div className="flex gap-5">
-                {[
-                  { label: "Hidden from players", field: "hidden" as keyof NPC },
-                  { label: "Name hidden", field: "nameHidden" as keyof NPC },
-                ].map(({ label, field }) => (
-                  <label key={field} className="flex items-center gap-2 cursor-pointer font-head text-lg text-grim-ink-2 tracking-wider">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(editingNPC[field])}
-                      onChange={(e) => setEditingNPC({ ...editingNPC, [field]: e.target.checked })}
-                      className="accent-grim-ember"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              <div>
-                <label className="block font-mono text-sm tracking-widest-2 uppercase text-grim-ink-3 mb-1.5">Linked NPCs</label>
-                <input
-                  type="text"
-                  placeholder="Filter souls…"
-                  value={linkedNpcSearch}
-                  onChange={(e) => setLinkedNpcSearch(e.target.value)}
-                  className="w-full bg-grim-bg-3 border border-grim-line-2 border-b-0 text-grim-ink font-body text-lg py-1.5 px-2.5 outline-none"
-                />
-                <div className="max-h-40 overflow-y-auto border border-grim-line-2 py-1.5 px-2.5 bg-grim-bg-3">
-                  {allNpcs
-                    .filter(n => String(n.id) !== id)
-                    .filter(n => {
-                      const term = linkedNpcSearch.toLowerCase();
-                      if (!term) return true;
-                      const label = (n.name || n.aka || n.display_name || "").toLowerCase();
-                      return label.includes(term);
-                    })
-                    .sort((a, b) => {
-                      const la = (a.name || a.aka || a.display_name || "").toLowerCase();
-                      const lb = (b.name || b.aka || b.display_name || "").toLowerCase();
-                      return la.localeCompare(lb);
-                    })
-                    .map(n => {
-                      const label = n.name || n.aka || n.display_name || `#${n.id}`;
-                      return (
-                        <label key={n.id} className="flex items-center gap-2 py-0.75 px-0 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={(editingNPC.linked_npcs ?? []).includes(String(n.id))}
-                            onChange={(e) => {
-                              const current = editingNPC.linked_npcs ?? [];
-                              const nid = String(n.id);
-                              setEditingNPC({ ...editingNPC, linked_npcs: e.target.checked ? [...current, nid] : current.filter(x => x !== nid) });
-                            }}
-                            className="accent-grim-ember"
-                          />
-                          <span className="font-body text-lg text-grim-ink-2">{label}</span>
-                        </label>
-                      );
-                    })}
-                </div>
-              </div>
-              {error && <ErrorBlock error={error} onDismiss={() => setError("")} />}
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-grim-line">
-                <button type="button" className="grim-btn is-ghost" onClick={() => { setShowEditForm(false); setEditingNPC({}); setError(""); }}>Cancel</button>
-                <button type="submit" className="grim-btn is-ember" disabled={isSaving}>
-                  {isSaving ? <><span className="grim-flame w-2 h-2" /> Saving…</> : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          <CheckList
+            label="Linked NPCs"
+            filterPlaceholder="Filter souls…"
+            options={linkableNpcs}
+            selected={editingNPC.linked_npcs}
+            onChange={(linked_npcs) => setEditingNPC({ ...editingNPC, linked_npcs })}
+          />
+        </NpcFormModal>
       )}
 
       {/* Full image modal */}
