@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react';
 import ImpersonationToolbarWrapper from '@/components/ImpersonationToolbarWrapper';
 import { ImpersonationContext } from '@/lib/ImpersonationContext';
+import { clearQueryErrors, getQueryErrors } from '@/lib/queryClient';
 
 const onAuthStateChangedMock = vi.fn();
 
@@ -70,5 +71,16 @@ describe('ImpersonationToolbarWrapper', () => {
 
     await act(async () => {});
     expect(container.firstChild).toBeNull();
+  });
+
+  it('says when the configured user list cannot be read', async () => {
+    clearQueryErrors();
+    vi.stubEnv('NEXT_PUBLIC_IMPERSONATION_USERS', '{not json');
+    onAuthStateChangedMock.mockImplementation(() => () => {});
+
+    renderWithContext();
+
+    await waitFor(() => expect(getQueryErrors().map((e) => e.message).join()).toContain('NEXT_PUBLIC_IMPERSONATION_USERS'));
+    vi.unstubAllEnvs();
   });
 });
