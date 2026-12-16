@@ -1,6 +1,6 @@
 {
   "name": "rpg-manager",
-  "version": "1.21.62",
+  "version": "1.21.63",
   "private": true,
   "scripts": {
     "dev": "open http://localhost:3000 & next dev --turbopack",
@@ -30,7 +30,6 @@
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
-    "@types/marked": "^6.0.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
