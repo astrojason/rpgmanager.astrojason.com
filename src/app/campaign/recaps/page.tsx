@@ -12,6 +12,7 @@ import { authFetch } from "@/utils/authFetch";
 import { sessionNumberFor } from "@/utils/sessionNumber";
 import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
 import { SessionRail,RecapEntry,NewRecapForm,SearchAndSort } from "./parts";
+import { useDeepLink } from "@/hooks/useDeepLink";
 
 export default function RecapsPage() {
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
@@ -45,12 +46,15 @@ export default function RecapsPage() {
     return () => unsub();
   }, []);
 
+  const linked = useDeepLink(searchParams, "recap", allRecaps.length > 0, setActiveRecap);
+
   useEffect(() => {
-    const recapId = searchParams.get("recap");
-    if (recapId && allRecaps.length > 0) {
-      handleJumpToRecap(recapId);
-    }
-  }, [allRecaps, searchParams]);
+    if (!linked) return;
+    const timer = setTimeout(() => {
+      recapRefs.current[linked.id]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [linked]);
 
   // Assign session numbers based on chronological order (oldest = #1)
   const sessionNumbers = allRecaps.reduce(

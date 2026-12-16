@@ -14,6 +14,7 @@ import { assertOk } from "@/utils/httpError";
 import { isQuestEnded } from "@/utils/questStatus";
 import { orderQuestsByHierarchy } from "@/utils/questHierarchy";
 import { getTone,QuestCard,NewQuestForm,SearchAndFilter } from "./parts";
+import { useDeepLink } from "@/hooks/useDeepLink";
 
 export default function QuestsPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -55,23 +56,20 @@ export default function QuestsPage() {
   const [createError, setCreateError] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
 
+  const linked = useDeepLink(searchParams, "quest", questsData.length > 0, (questId) => {
+    const quest = questsData.find(q => q.id === questId);
+    // If the quest is not visible under the current filter, switch to "all"
+    if (quest && activeFilter !== "all" && quest.status !== activeFilter) setActiveFilter("all");
+    setActiveQuest(questId);
+  });
+
   useEffect(() => {
-    const questId = searchParams.get("quest");
-    if (questId && questsData.length > 0) {
-      const quest = questsData.find(q => q.id === questId);
-      if (quest) {
-        // If the quest is not visible under the current filter, switch to "all"
-        const visible =
-          activeFilter === "all" || quest.status === activeFilter;
-        if (!visible) setActiveFilter("all");
-      }
-      setActiveQuest(questId);
-      setTimeout(() => {
-        questRefs.current[questId]?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 50);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questsData, searchParams]);
+    if (!linked) return;
+    const timer = setTimeout(() => {
+      questRefs.current[linked.id]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [linked]);
 
   const filteredQuests = questsData.filter((quest) => {
     const matchesSearch =
