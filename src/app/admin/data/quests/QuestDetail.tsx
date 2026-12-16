@@ -1,51 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import { DetailPanel } from "@/components/admin/AdminPanels";
+import TaggedChips from "@/components/admin/TaggedChips";
 import AuthorDisplay from "@/components/AuthorDisplay";
-import type { EntityOption, EntityOptions } from "@/hooks/useEntityOptions";
+import type { EntityOptions } from "@/hooks/useEntityOptions";
 import { formatNoteTimestamp, isLegacyNote, normalizeQuestNotes } from "@/utils/questUtils";
 import { isQuestEnded } from "@/utils/questStatus";
 import type { Quest, UserNote } from "@/types/interfaces";
 import { questStatusChip } from "./useQuestCrud";
-
-interface TagGroup {
-  ids: string[] | undefined;
-  options: EntityOption[];
-  href: (id: string) => string;
-  className: string;
-  prefix?: string;
-}
-
-function tagGroups(quest: Quest, options: EntityOptions): TagGroup[] {
-  return [
-    { ids: quest.tagged_npcs, options: options.npc, href: (id) => `/admin/data/npcs?selected=${id}`, className: "is-ember" },
-    { ids: quest.tagged_locations, options: options.location, href: () => "/admin/data/locations", className: "is-arcane" },
-    { ids: quest.tagged_factions, options: options.faction, href: () => "/admin/data/factions", className: "bg-grim-arcane-bg border border-grim-arcane-border text-grim-arcane", prefix: "⚑ " },
-    { ids: quest.tagged_deities, options: options.deity, href: () => "/admin/data/deities", className: "bg-grim-gold-bg border border-grim-gold-border text-grim-gold", prefix: "✦ " },
-  ];
-}
-
-function TaggedEntities({ quest, options }: { quest: Quest; options: EntityOptions }) {
-  const groups = tagGroups(quest, options);
-  if (!groups.some((group) => group.ids?.length)) return null;
-  return (
-    <div className="mb-4">
-      <div className="grim-label mb-2">Tagged Souls, Places, Banners &amp; Divinities</div>
-      <div className="flex flex-wrap gap-1.5">
-        {groups.flatMap((group) => (group.ids ?? []).map((id) => {
-          const entity = group.options.find((option) => option.id === id);
-          return entity ? (
-            <Link key={`${group.className}-${id}`} href={group.href(id)} className={`grim-chip text-sm no-underline ${group.className}`}>
-              {group.prefix}{entity.name}
-            </Link>
-          ) : null;
-        }))}
-      </div>
-    </div>
-  );
-}
 
 function Note({ note, index }: { note: UserNote; index: number }) {
   return (
@@ -81,7 +44,11 @@ export default function QuestDetail({ quest, options, onEdit, onDelete }: QuestD
       onEdit={onEdit}
       onDelete={onDelete}
     >
-      <TaggedEntities quest={quest} options={options} />
+      <TaggedChips
+        label="Tagged Souls, Places, Banners & Divinities"
+        tagged={{ npc: quest.tagged_npcs, location: quest.tagged_locations, faction: quest.tagged_factions, deity: quest.tagged_deities }}
+        options={options}
+      />
       {notes.length > 0 ? (
         <div>
           <div className="grim-label mb-2.5">Marginalia</div>
