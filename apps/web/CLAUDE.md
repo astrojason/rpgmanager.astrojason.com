@@ -8,7 +8,7 @@ Repo-wide rules are in the root `CLAUDE.md`. Run everything below from `apps/web
 
 ## Database
 
-- **No migration files or migration tooling.** For a new table, column or index, give the SQL in a copyable code block and wait for confirmation that it has been run before shipping code that depends on it.
+- Schema changes go in numbered files in `apps/web/sql/`, per the global rule.
 - **Never add DDL to application code.** No `CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`, or any other schema-modification statement belongs in route handlers, lib files, or anywhere else in `src/`. The DB schema is already applied; trust it.
 
 ## Errors in the UI
