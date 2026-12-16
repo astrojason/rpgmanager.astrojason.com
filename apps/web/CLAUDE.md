@@ -8,12 +8,12 @@ Repo-wide rules are in the root `CLAUDE.md`. Run everything below from `apps/web
 
 ## Database
 
-- **sql/** — create a numbered `.sql` file (e.g. `002_add_tags.sql`) for every new table, column, or index. These are run manually against the DB — never in application code.
+- **No migration files or migration tooling.** For a new table, column or index, give the SQL in a copyable code block and wait for confirmation that it has been run before shipping code that depends on it.
 - **Never add DDL to application code.** No `CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`, or any other schema-modification statement belongs in route handlers, lib files, or anywhere else in `src/`. The DB schema is already applied; trust it.
 
 ## Errors in the UI
 
-Every error is surfaced as a copyable block containing the full error message.
+Errors are toasts, never cards or inline blocks: persistent, bottom right, full message with a copy button. Raise them through `ErrorBlock`, the shared error toast.
 
 ## Version
 

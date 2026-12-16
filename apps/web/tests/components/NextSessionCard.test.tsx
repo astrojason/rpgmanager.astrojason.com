@@ -103,6 +103,13 @@ describe('NextSessionCard error surfacing', () => {
     expect(alert.textContent).toMatch(/Failed to load session data/);
   });
 
+  it('leaves the error to the toast, with no error card behind it', async () => {
+    (global.fetch as any).mockResolvedValueOnce({ headers: new Headers(), ok: false, status: 500 });
+    const { container } = renderWithClient(<NextSessionCard />);
+    await screen.findByRole('alert');
+    expect(container.innerHTML).not.toMatch(/red-\d/);
+  });
+
   it('shows the server error when skipping fails', async () => {
     (global.fetch as any)
       .mockResolvedValueOnce({ headers: new Headers(), ok: true, json: async () => ({ date: '2035-01-01', agenda: 'x', reminders: [], currentGameDate: 'Day 1', isSkipped: false }) })

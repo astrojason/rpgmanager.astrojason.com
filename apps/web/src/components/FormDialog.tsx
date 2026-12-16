@@ -22,7 +22,7 @@ interface FormDialogProps {
 
 const INPUT_CLASS = "w-full bg-grim-bg-3 border border-grim-line-2 text-grim-ink font-body text-xl py-2 px-3 outline-none";
 
-/** In-app replacement for window.prompt: one or more text fields, busy state, inline error. */
+/** In-app replacement for window.prompt: one or more text fields, busy state, error toast. */
 export default function FormDialog({ title, fields, initialValues = {}, submitLabel = "Save", onSubmit, onCancel }: FormDialogProps) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map(f => [f.name, initialValues[f.name] ?? ""]))

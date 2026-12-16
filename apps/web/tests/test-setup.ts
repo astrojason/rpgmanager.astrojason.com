@@ -28,14 +28,8 @@ const batchImpl = async (stmts: unknown[]) => {
 
 mockDb.batch.mockImplementation(batchImpl);
 
-const ensureSchemaMock = vi.fn();
-
 vi.mock('@/lib/turso', () => ({
   getDb: () => mockDb,
-}));
-
-vi.mock('@/lib/schema', () => ({
-  ensureSchema: ensureSchemaMock,
 }));
 
 beforeEach(() => {
@@ -43,8 +37,6 @@ beforeEach(() => {
   mockDb.transaction.mockReset();
   mockDb.batch.mockReset();
   mockDb.batch.mockImplementation(batchImpl);
-  ensureSchemaMock.mockReset();
-  ensureSchemaMock.mockResolvedValue(undefined);
 });
 
 // Provide a lightweight mock for next/image so component tests can render

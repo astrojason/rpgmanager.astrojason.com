@@ -106,11 +106,10 @@ export default function NextSessionCard() {
 
   if (!sessionData) {
     return (
-      <div className="bg-gradient-to-r from-red-50 to-red-100 dark:from-red-900/20 dark:to-red-900/30 border border-red-200 dark:border-red-700 rounded-lg p-6 shadow-lg">
-        <h2 className="text-2xl font-bold text-red-700 dark:text-red-300 mb-2">
+      <div className="bg-gradient-to-r from-slate-50 to-stone-50 dark:from-slate-900/20 dark:to-stone-900/20 border border-slate-200 dark:border-slate-700 rounded-lg p-6 shadow-lg">
+        <h2 className="text-2xl font-bold text-slate-700 dark:text-slate-300">
           Session Data Unavailable
         </h2>
-        <p className="text-red-600 dark:text-red-400 mb-3">Unable to load next session information.</p>
         {loadError && <ErrorBlock error={toErrorMessage(loadError)} />}
       </div>
     );
