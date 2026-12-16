@@ -73,7 +73,7 @@ describe('admin quests page visibility', () => {
     const create = addButtons.find(b => /new|add|create|inscribe/i.test(b.textContent ?? ''));
     expect(create).toBeDefined();
     fireEvent.click(create!);
-    await screen.findByText('GM Notes');
+    await screen.findByText('New Errand');
     expect(screen.queryByLabelText(/hidden from players/i)).not.toBeInTheDocument();
   });
 });

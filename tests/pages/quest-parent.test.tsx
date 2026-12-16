@@ -83,7 +83,7 @@ describe('admin quests form: parent quest', () => {
     wrap(<Page />);
     const buttons = await screen.findAllByRole('button');
     fireEvent.click(buttons.find(b => /new|add|create|inscribe/i.test(b.textContent ?? ''))!);
-    await screen.findByText('GM Notes');
+    await screen.findByText('New Errand');
   }
 
   it('offers other quests as parents and hides the link checkbox until one is chosen', async () => {
