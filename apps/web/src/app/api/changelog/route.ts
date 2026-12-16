@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { NextResponse } from 'next/server';
 import { readFileSync } from 'fs';
 import path from 'path';
@@ -12,8 +12,11 @@ export async function GET() {
   // history problem alongside it (the page shows it) rather than failing the whole response.
   let log: string;
   try {
-    log = execSync(
-      'git log --pretty=format:%h|%s|%ad --date=short -n 50',
+    // No shell, so the | separators reach git. The pathspec keeps the other apps' commits out while
+    // keeping this app's history from before it moved to apps/web.
+    log = execFileSync(
+      'git',
+      ['log', '--pretty=format:%h|%s|%ad', '--date=short', '-n', '50', '--', ':(top)', ':(top,exclude)apps/dnd_rag'],
       { cwd: process.cwd() }
     ).toString().trim();
   } catch (error) {
