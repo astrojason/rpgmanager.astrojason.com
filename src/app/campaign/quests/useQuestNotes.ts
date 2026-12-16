@@ -15,6 +15,8 @@ export function useQuestNotes(questsData: Quest[], userId: string | undefined, i
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteContent, setEditingNoteContent] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
+  const [deletingNote, setDeletingNote] = useState<{ questId: string; noteId: string; message: string } | null>(null);
 
   const putQuest = async (quest: Quest, failure: string) => {
     const response = await authFetch('/api/data/quests', {
@@ -28,6 +30,7 @@ export function useQuestNotes(questsData: Quest[], userId: string | undefined, i
 
   const handleAddNote = async (questId: string) => {
     if (!questId || !newNoteContent.trim() || !userId) return;
+    setSavingNote(true);
     try {
       const quest = questsData.find(q => q.id === questId);
       if (!quest) throw new Error('Quest not found');
@@ -43,6 +46,8 @@ export function useQuestNotes(questsData: Quest[], userId: string | undefined, i
       setEditingNote(null);
     } catch (e) {
       setNoteError(toErrorMessage(e));
+    } finally {
+      setSavingNote(false);
     }
   };
 
@@ -56,6 +61,7 @@ export function useQuestNotes(questsData: Quest[], userId: string | undefined, i
 
   const handleSaveEditNote = async (questId: string, noteId: string) => {
     if (!userId) return;
+    setSavingNote(true);
     try {
       const quest = questsData.find((q) => q.id === questId);
       if (!quest) throw new Error('Quest not found');
@@ -67,23 +73,36 @@ export function useQuestNotes(questsData: Quest[], userId: string | undefined, i
       setEditingNoteContent("");
     } catch (e) {
       setNoteError(toErrorMessage(e));
+    } finally {
+      setSavingNote(false);
     }
   };
 
-  const handleDeleteNote = async (questId: string, noteId: string) => {
+  const askDeleteNote = (questId: string, noteId: string) => {
+    const note = questsData.flatMap((q) => (q.id === questId ? normalizeQuestNotes(q) : [])).find((n) => n.id === noteId);
+    if (!note) return setNoteError("Note not found");
+    const excerpt = note.content.length > 80 ? `${note.content.slice(0, 80)}…` : note.content;
+    setDeletingNote({ questId, noteId, message: `Delete this note? "${excerpt}" It cannot be recovered.` });
+  };
+
+  const deleteNote = async () => {
+    if (!deletingNote) return;
     try {
-      const quest = questsData.find((q) => q.id === questId);
+      const quest = questsData.find((q) => q.id === deletingNote.questId);
       if (!quest) throw new Error('Quest not found');
-      const notes = normalizeQuestNotes(quest).filter((n) => n.id !== noteId);
+      const notes = normalizeQuestNotes(quest).filter((n) => n.id !== deletingNote.noteId);
       await putQuest({ ...quest, notes }, 'Failed to delete note');
     } catch (e) {
       setNoteError(toErrorMessage(e));
+    } finally {
+      setDeletingNote(null);
     }
   };
 
   return {
     editingNote, setEditingNote, newNoteContent, setNewNoteContent, editingNoteId, setEditingNoteId,
     editingNoteContent, setEditingNoteContent, noteError, setNoteError,
-    handleAddNote, canEditNote, handleStartEditNote, handleSaveEditNote, handleDeleteNote,
+    handleAddNote, canEditNote, handleStartEditNote, handleSaveEditNote, askDeleteNote,
+    savingNote, deletingNote, deleteNote, cancelDeleteNote: () => setDeletingNote(null),
   };
 }

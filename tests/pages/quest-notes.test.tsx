@@ -59,11 +59,26 @@ describe('quest notes', () => {
     expect(notesSent()).toEqual([expect.objectContaining({ id: 'n1', content: 'Changed', author: 'u1' })]);
   });
 
-  it('deletes a note', async () => {
+  it('asks before deleting a note', async () => {
     await open();
     fireEvent.click(screen.getByText('delete'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Old note');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(authFetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+
+    fireEvent.click(screen.getByText('delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(authFetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
     expect(notesSent()).toEqual([]);
+  });
+
+  it('shows that a save is running and blocks a second one', async () => {
+    await open();
+    authFetch.mockImplementation(() => new Promise(() => {}));
+    fireEvent.click(screen.getByText('edit'));
+    type('Changed');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: /saving/i })).toBeDisabled();
   });
 
   it('keeps the editor open and says why a save failed', async () => {

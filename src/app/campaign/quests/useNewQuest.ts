@@ -13,6 +13,7 @@ export function useNewQuest() {
   const [newQuestName, setNewQuestName] = useState("");
   const [newQuestStatus, setNewQuestStatus] = useState("active");
   const [createError, setCreateError] = useState("");
+  const [creating, setCreating] = useState(false);
 
   const handleCreateQuest = async () => {
     if (!newQuestName.trim()) {
@@ -20,6 +21,7 @@ export function useNewQuest() {
       return;
     }
     setCreateError("");
+    setCreating(true);
     try {
       const payload = { id: `quest-${Date.now()}`, name: newQuestName.trim(), status: newQuestStatus, notes: [] };
       const response = await authFetch('/api/data/quests', {
@@ -34,6 +36,8 @@ export function useNewQuest() {
       setNewQuestStatus("active");
     } catch (error) {
       setCreateError(toErrorMessage(error));
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -46,6 +50,6 @@ export function useNewQuest() {
 
   return {
     isCreating, setIsCreating, newQuestName, setNewQuestName, newQuestStatus, setNewQuestStatus,
-    createError, setCreateError, handleCreateQuest, handleCancelCreate,
+    createError, setCreateError, creating, handleCreateQuest, handleCancelCreate,
   };
 }

@@ -72,7 +72,7 @@ export function SearchAndFilter({ searchTerm, setSearchTerm, setActiveFilter, ac
   );
 }
 
-export function NewQuestForm({ isCreating, newQuestName, setNewQuestName, setCreateError, handleCreateQuest, handleCancelCreate, newQuestStatus, setNewQuestStatus, createError }: {
+export function NewQuestForm({ isCreating, newQuestName, setNewQuestName, setCreateError, handleCreateQuest, handleCancelCreate, newQuestStatus, setNewQuestStatus, createError, creating }: {
   isCreating: boolean;
   newQuestName: string;
   setNewQuestName: Dispatch<SetStateAction<string>>;
@@ -82,6 +82,7 @@ export function NewQuestForm({ isCreating, newQuestName, setNewQuestName, setCre
   newQuestStatus: string;
   setNewQuestStatus: Dispatch<SetStateAction<string>>;
   createError: string;
+  creating: boolean;
 }) {
   return (
     isCreating && (
@@ -114,7 +115,7 @@ export function NewQuestForm({ isCreating, newQuestName, setNewQuestName, setCre
           {createError && <ErrorBlock error={createError} onDismiss={() => setCreateError("")} />}
           <div className="flex justify-end gap-2 mt-1">
             <button className="grim-btn is-ghost" onClick={handleCancelCreate}>Cancel</button>
-            <button className="grim-btn is-ember" onClick={handleCreateQuest} disabled={!newQuestName.trim()}>Save</button>
+            <button className="grim-btn is-ember" onClick={handleCreateQuest} disabled={creating || !newQuestName.trim()}>{creating ? "Saving…" : "Save"}</button>
           </div>
         </div>
       </section>
@@ -122,7 +123,7 @@ export function NewQuestForm({ isCreating, newQuestName, setNewQuestName, setCre
   );
 }
 
-export function QuestCard({ quest, registerQuest, depth, isActive, tone, isClosed, notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, isDM, canEditNote, handleStartEditNote, handleDeleteNote, recapsData, userId, editingNote, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
+export function QuestCard({ quest, registerQuest, depth, isActive, tone, isClosed, notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, isDM, canEditNote, handleStartEditNote, handleDeleteNote, savingNote, recapsData, userId, editingNote, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
   quest: Quest;
   registerQuest: (key: string, el: HTMLElement | null) => void;
   depth: number;
@@ -138,7 +139,8 @@ export function QuestCard({ quest, registerQuest, depth, isActive, tone, isClose
   isDM: boolean;
   canEditNote: (note: UserNote) => boolean;
   handleStartEditNote: (note: UserNote) => void;
-  handleDeleteNote: (questId: string, noteId: string) => Promise<void>;
+  handleDeleteNote: (questId: string, noteId: string) => void;
+  savingNote: boolean;
   recapsData: SessionRecap[];
   userId: string | undefined;
   editingNote: string | null;
@@ -175,7 +177,7 @@ export function QuestCard({ quest, registerQuest, depth, isActive, tone, isClose
         </div>
 
         {/* Notes / Marginalia */}
-        <QuestNotes notes={notes} editingNoteId={editingNoteId} editingNoteContent={editingNoteContent} setEditingNoteContent={setEditingNoteContent} setEditingNoteId={setEditingNoteId} handleSaveEditNote={handleSaveEditNote} quest={quest} isDM={isDM} canEditNote={canEditNote} handleStartEditNote={handleStartEditNote} handleDeleteNote={handleDeleteNote} />
+        <QuestNotes notes={notes} editingNoteId={editingNoteId} editingNoteContent={editingNoteContent} setEditingNoteContent={setEditingNoteContent} setEditingNoteId={setEditingNoteId} handleSaveEditNote={handleSaveEditNote} quest={quest} isDM={isDM} canEditNote={canEditNote} handleStartEditNote={handleStartEditNote} handleDeleteNote={handleDeleteNote} savingNote={savingNote} />
 
         {/* GM Notes */}
         {(() => {
@@ -197,13 +199,13 @@ export function QuestCard({ quest, registerQuest, depth, isActive, tone, isClose
         <SessionReferences recapsData={recapsData} quest={quest} />
 
         {/* Add Note */}
-        <AddNote userId={userId} editingNote={editingNote} quest={quest} newNoteContent={newNoteContent} setNewNoteContent={setNewNoteContent} setEditingNote={setEditingNote} handleAddNote={handleAddNote} />
+        <AddNote savingNote={savingNote} userId={userId} editingNote={editingNote} quest={quest} newNoteContent={newNoteContent} setNewNoteContent={setNewNoteContent} setEditingNote={setEditingNote} handleAddNote={handleAddNote} />
       </div>
     </section>
   );
 }
 
-function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, quest, isDM, canEditNote, handleStartEditNote, handleDeleteNote }: {
+function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, quest, isDM, canEditNote, handleStartEditNote, handleDeleteNote, savingNote }: {
   notes: UserNote[];
   editingNoteId: string | null;
   editingNoteContent: string;
@@ -214,7 +216,8 @@ function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditingNoteCo
   isDM: boolean;
   canEditNote: (note: UserNote) => boolean;
   handleStartEditNote: (note: UserNote) => void;
-  handleDeleteNote: (questId: string, noteId: string) => Promise<void>;
+  handleDeleteNote: (questId: string, noteId: string) => void;
+  savingNote: boolean;
 }) {
   return (
     notes.length > 0 && (
@@ -239,8 +242,9 @@ function QuestNotes({ notes, editingNoteId, editingNoteContent, setEditingNoteCo
                     <button
                       className="grim-btn is-ember py-1 px-2.5 text-sm"
                       onClick={() => handleSaveEditNote(quest.id, note.id)}
+                      disabled={savingNote}
                     >
-                      Save
+                      {savingNote ? "Saving…" : "Save"}
                     </button>
                   </div>
                 </>
@@ -319,7 +323,8 @@ function SessionReferences({ recapsData, quest }: {
   );
 }
 
-function AddNote({ userId, editingNote, quest, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
+function AddNote({ savingNote, userId, editingNote, quest, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
+  savingNote: boolean;
   userId: string | undefined;
   editingNote: string | null;
   quest: Quest;
@@ -349,9 +354,9 @@ function AddNote({ userId, editingNote, quest, newNoteContent, setNewNoteContent
               <button
                 className="grim-btn is-ember py-1 px-2.5 text-sm"
                 onClick={() => handleAddNote(quest.id)}
-                disabled={!newNoteContent.trim()}
+                disabled={savingNote || !newNoteContent.trim()}
               >
-                Add Note
+                {savingNote ? "Saving…" : "Add Note"}
               </button>
             </div>
           </div>
