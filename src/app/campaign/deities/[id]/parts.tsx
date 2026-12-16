@@ -23,8 +23,8 @@ export function EditDeityModal({ showEditForm, isAdmin, editingDeity, setEditing
   editingDeity: Partial<Deity>;
   setEditingDeity: Dispatch<SetStateAction<Partial<Deity>>>;
   linkEntities: LinkEntity[];
-  error: string | null;
-  setError: Dispatch<SetStateAction<string | null>>;
+  error: string;
+  setError: Dispatch<SetStateAction<string>>;
   handleSave: (data: Partial<Deity>) => Promise<void>;
   setShowEditForm: Dispatch<SetStateAction<boolean>>;
   npcs: NPC[];
@@ -39,9 +39,9 @@ export function EditDeityModal({ showEditForm, isAdmin, editingDeity, setEditing
         onChange={setEditingDeity}
         linkEntities={linkEntities}
         error={error}
-        onDismissError={() => setError(null)}
+        onDismissError={() => setError("")}
         onSubmit={() => handleSave(editingDeity)}
-        onClose={() => { setShowEditForm(false); setEditingDeity({}); setError(null); }}
+        onClose={() => { setShowEditForm(false); setEditingDeity({}); setError(""); }}
       >
         <ModalInput label="Symbol" value={editingDeity.symbol} onChange={(symbol) => setEditingDeity({ ...editingDeity, symbol })} />
         <ModalMarkdown label="Church" value={editingDeity.church} onChange={(church) => setEditingDeity({ ...editingDeity, church })} rows={3} linkEntities={linkEntities} />
