@@ -38,6 +38,21 @@ describe('role utilities', () => {
     await waitFor(() => expect(dm.current).toBe(true));
   });
 
+  it('shows why the role could not be read', async () => {
+    const { getQueryErrors, clearQueryErrors } = await import('@/lib/queryClient');
+    clearQueryErrors();
+    mockOnAuthStateChanged.mockImplementation((_auth: unknown, cb: (user: unknown) => void) => {
+      cb({ getIdTokenResult: async () => { throw new Error('token expired'); } });
+      return () => {};
+    });
+    const { useUserRole } = await import('@/utils/role');
+
+    const { result } = renderHook(() => useUserRole());
+
+    await waitFor(() => expect(getQueryErrors().map((e) => e.message).join()).toContain('token expired'));
+    expect(result.current).toBeNull();
+  });
+
   it('handles missing user and returns null role', async () => {
     mockOnAuthStateChanged.mockImplementation((_auth: unknown, cb: (user: unknown) => void) => {
       cb(null);

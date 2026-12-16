@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { auth } from '@/firebase/client';
 import { onAuthStateChanged } from 'firebase/auth';
+import { toErrorMessage } from '@/components/ErrorBlock';
+import { pushQueryError } from '@/lib/queryClient';
 import { useImpersonation } from '@/lib/ImpersonationContext';
 import { useEffectiveUserId } from '@/lib/useEffectiveUserId';
 import { useViewAsPlayer } from '@/lib/viewAs';
@@ -32,8 +34,9 @@ export function useRealUserRole(): UserRole {
         } else {
           setRole(null);
         }
-      } catch {
+      } catch (e) {
         setRole(null);
+        pushQueryError(`Could not read your role, so GM and admin controls are hidden.\n${toErrorMessage(e)}`);
       }
     });
 
