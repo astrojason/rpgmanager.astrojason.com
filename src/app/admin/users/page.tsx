@@ -8,9 +8,14 @@ import { authFetch } from "@/utils/authFetch";
 import { fetchJson } from '@/utils/fetchJson';
 import { UserData,RoleUpdateData,DisplayNameUpdateData,UserRow,RoleDescriptions } from "./parts";
 
+async function requestUsers() {
+  const listUsers = httpsCallable(getFunctions(), 'listUsers');
+  return (await listUsers()).data as UserData[];
+}
+
 export default function UserManagementPage() {
   const [users, setUsers] = useState<UserData[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
   const { data: pcs = [] } = useQuery<PC[]>({
     queryKey: ['/api/data/pcs'],
@@ -29,22 +34,17 @@ export default function UserManagementPage() {
     { value: "admin", label: "Administrator", description: "Full system access" }
   ];
 
-  const loadUsers = async () => {
+  const showUsers = (userData: UserData[]) => {
+    const normalizeRole = (role: string) => role === 'admin' || role === 'dm' || role === 'player' ? role : 'player';
+    setUsers(userData.map(u => ({ ...u, role: normalizeRole(u.role) })));
+  };
+
+  const showLoadFailure = (err: unknown) => setError(err instanceof Error ? err.message : "Failed to load users");
+
+  const loadUsers = () => {
     setLoading(true);
     setError("");
-
-    try {
-      const functions = getFunctions();
-      const listUsers = httpsCallable(functions, 'listUsers');
-      const result = await listUsers();
-      const userData = result.data as UserData[];
-      const normalizeRole = (role: string) => role === 'admin' || role === 'dm' || role === 'player' ? role : 'player';
-      setUsers(userData.map(u => ({ ...u, role: normalizeRole(u.role) })));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load users");
-    } finally {
-      setLoading(false);
-    }
+    return requestUsers().then(showUsers, showLoadFailure).finally(() => setLoading(false));
   };
 
   const usersWithCharacters = useMemo(() =>
@@ -233,7 +233,7 @@ export default function UserManagementPage() {
   };
 
   useEffect(() => {
-    loadUsers();
+    requestUsers().then(showUsers, showLoadFailure).finally(() => setLoading(false));
   }, []);
 
   return (
