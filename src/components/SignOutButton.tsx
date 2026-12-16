@@ -15,6 +15,8 @@ export default function SignOutButton() {
     }
     try {
       await signOut(auth);
+      // A full load, not router.push: it drops the cached campaign data of whoever signed out.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/auth";
     } catch (e) {
       setError(toErrorMessage(e));

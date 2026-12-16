@@ -1,6 +1,5 @@
 ## Bugs
 
-- [ ] Lint: 8 errors and 1 warning
 
 
 ## Features
