@@ -842,32 +842,34 @@ body::before {
 }
 
 /* ── Toast notifications ────────────────────────────────────────────── */
-.toast {
+.toast-stack {
   position: fixed;
+  right: 24px;
   bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%) translateY(16px);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 480px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-accent);
   border-radius: var(--radius);
   padding: 10px 16px;
-  font-size: 15px;
-  color: var(--text-primary);
-  z-index: 200;
-  opacity: 0;
-  transition: opacity 0.2s, transform 0.2s;
-  max-width: 480px;
-  text-align: center;
-  pointer-events: none;
+  font-size: 0.875rem;
 }
-.toast.toast-visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-.toast.toast-error {
-  border-color: rgba(180, 40, 40, 0.5);
-  color: #e08080;
-}
+.toast-message { white-space: pre-wrap; word-break: break-word; user-select: text; max-height: 40vh; overflow-y: auto; }
+.toast-button { background: none; border: 0; color: inherit; cursor: pointer; opacity: 0.7; }
+.toast-button:hover { opacity: 1; }
+.toast-error { border-color: rgba(180, 40, 40, 0.5); color: #e08080; }
+.confirm-overlay { z-index: 900; }
 
 /* ── Error details modal ────────────────────────────────────────────── */
 .modal-wide { max-width: 640px; }
@@ -1245,10 +1247,15 @@ body::before {
 }
 
 /* ── Toast success ───────────────────────────────────────────────────── */
-.toast.toast-success {
-  border-color: rgba(50, 130, 50, 0.5);
-  color: #7acc7a;
-}
+.toast-success { border-color: rgba(50, 130, 50, 0.5); color: #7acc7a; }
+
+/* ── List striping ───────────────────────────────────────────────────── */
+.changelog-row { margin-bottom: 0.5rem; line-height: 1.6; }
+.changelog-row:nth-child(even),
+.vault-file-item:nth-child(even),
+.links-pick-item:nth-child(even),
+.proposed-thread-item:nth-child(even),
+.thread-matrix tbody tr:nth-child(4n + 3) { background-color: rgba(128, 128, 128, 0.1); }
 
 /* ── Tab bar ─────────────────────────────────────────────────────────── */
 .content-area {

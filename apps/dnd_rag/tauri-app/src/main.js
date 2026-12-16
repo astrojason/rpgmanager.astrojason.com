@@ -8,6 +8,19 @@ import sparklesSvg from 'heroicons/24/outline/sparkles.svg?raw';
 import xMarkSvg from 'heroicons/24/outline/x-mark.svg?raw';
 import bookmarkSvg from 'heroicons/24/outline/bookmark.svg?raw';
 import checkCircleSvg from 'heroicons/24/outline/check-circle.svg?raw';
+import { errorText, fetchJson, isNotFound, readSse, unlessNotFound } from './errors.js';
+import { confirmDialog, showToast } from './ui.js';
+
+// Anything not caught closer to its source still reaches the user.
+window.addEventListener('unhandledrejection', e => showToast(errorText(e.reason)));
+window.addEventListener('error', e => showToast(e.message));
+
+const openFile = path => invoke('open_file', { path }).catch(e => showToast(`Could not open ${path}: ${errorText(e)}`));
+
+/** For scans: one unreadable file must not stop the rest, but every one is named. */
+function reportUnreadable(what, failures) {
+  if (failures.length) showToast(`${what}: could not read ${failures.length} item(s)\n${failures.join('\n')}`);
+}
 
 const API = 'http://astroserver:8765';
 const VAULT_PATH = "/Users/jasonsylvester/Documents/Obsidian/Azorian's Bounty";
@@ -27,15 +40,19 @@ const TURSO_URL   = 'https://rpgmanager-astrojason.aws-us-west-2.turso.io';
 // Read from tauri-app/.env when the app is built; never commit the token.
 const TURSO_TOKEN = import.meta.env.VITE_TURSO_TOKEN;
 
-async function tursoQuery(sql) {
+async function tursoRequest(stmt) {
   if (!TURSO_TOKEN) throw new Error('VITE_TURSO_TOKEN is not set: add it to tauri-app/.env and rebuild the app');
-  const res = await fetch(`${TURSO_URL}/v2/pipeline`, {
+  const data = await fetchJson(`${TURSO_URL}/v2/pipeline`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${TURSO_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql } }, { type: 'close' }] }),
+    body: JSON.stringify({ requests: [{ type: 'execute', stmt }, { type: 'close' }] }),
   });
-  const data = await res.json();
-  const result = data.results[0].response.result;
+  if (data.results[0].type === 'error') throw new Error(data.results[0].error.message);
+  return data.results[0].response.result;
+}
+
+async function tursoQuery(sql) {
+  const result = await tursoRequest({ sql });
   const cols = result.cols.map(c => c.name);
   return result.rows.map(row =>
     Object.fromEntries(cols.map((col, i) => [col, row[i].type === 'null' ? null : row[i].value]))
@@ -43,20 +60,12 @@ async function tursoQuery(sql) {
 }
 
 async function tursoExecute(sql, args = []) {
-  if (!TURSO_TOKEN) throw new Error('VITE_TURSO_TOKEN is not set: add it to tauri-app/.env and rebuild the app');
   const mapped = args.map(v =>
     v === null || v === undefined ? { type: 'null' } :
     typeof v === 'number'        ? { type: 'integer', value: String(v) } :
     { type: 'text', value: String(v) }
   );
-  const res = await fetch(`${TURSO_URL}/v2/pipeline`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${TURSO_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql, args: mapped } }, { type: 'close' }] }),
-  });
-  const data = await res.json();
-  if (data.results?.[0]?.type === 'error') throw new Error(data.results[0].error.message);
-  const result = data.results[0].response.result;
+  const result = await tursoRequest({ sql, args: mapped });
   return { rowsAffected: result.rows_affected, lastInsertRowid: result.last_insert_rowid };
 }
 
@@ -549,25 +558,30 @@ function extractLocationContent(content) {
   );
 }
 
-async function getActivePcInfo() {
+async function readActivePcs() {
   const pcDir = `${VAULT_PATH}/02 Characters/PCs`;
-  try {
-    const entries = await invoke('read_dir', { path: pcDir });
-    const summaries = [];
-    for (const entry of entries) {
-      if (entry.is_dir || !entry.name.endsWith('.md')) continue;
-      try {
-        const content = await invoke('read_text_file', { path: entry.path });
-        if (content.includes('#inactive') || content.includes('#deceased')) continue;
-        const name = entry.name.replace('.md', '');
-        const goal = extractSection(content, 'Primary Goal') || extractSection(content, 'Goals');
-        summaries.push(goal ? `${name}: ${goal.slice(0, 200)}` : name);
-      } catch { /* skip unreadable file */ }
+  const entries = await unlessNotFound(invoke('read_dir', { path: pcDir }), []);
+  const pcs = [];
+  const failures = [];
+  for (const entry of entries) {
+    if (entry.is_dir || !entry.name.endsWith('.md')) continue;
+    try {
+      const content = await invoke('read_text_file', { path: entry.path });
+      if (content.includes('#inactive') || content.includes('#deceased')) continue;
+      pcs.push({ name: entry.name.replace('.md', ''), content });
+    } catch (e) {
+      failures.push(`${entry.name}: ${errorText(e)}`);
     }
-    return summaries.join('\n');
-  } catch {
-    return '';
   }
+  reportUnreadable('Player characters', failures);
+  return pcs;
+}
+
+async function getActivePcInfo() {
+  return (await readActivePcs()).map(({ name, content }) => {
+    const goal = extractSection(content, 'Primary Goal') || extractSection(content, 'Goals');
+    return goal ? `${name}: ${goal.slice(0, 200)}` : name;
+  }).join('\n');
 }
 
 // ── World locations cache ───────────────────────────────────────────────
@@ -575,24 +589,20 @@ let _worldLocations = null;
 
 async function readWorldLocationsRecursive(dirPath, relParts) {
   const results = [];
-  try {
-    const entries = await invoke('read_dir', { path: dirPath });
-    const sorted = entries.filter(e => e.is_dir && !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of sorted) {
-      const crumb = [...relParts, entry.name].join(' > ');
-      const notePath = `${entry.path}/${entry.name}.md`;
-      let noteExists = false;
-      try { await invoke('read_text_file', { path: notePath }); noteExists = true; } catch { /* no note */ }
-      results.push({
-        name: entry.name,
-        display_name: crumb,
-        folder_path: entry.path,
-        note_path: noteExists ? notePath : null,
-      });
-      const sub = await readWorldLocationsRecursive(entry.path, [...relParts, entry.name]);
-      results.push(...sub);
-    }
-  } catch { /* unreadable dir */ }
+  const entries = await invoke('read_dir', { path: dirPath });
+  const sorted = entries.filter(e => e.is_dir && !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of sorted) {
+    const crumb = [...relParts, entry.name].join(' > ');
+    const notePath = `${entry.path}/${entry.name}.md`;
+    const note = await unlessNotFound(invoke('read_text_file', { path: notePath }), null);
+    results.push({
+      name: entry.name,
+      display_name: crumb,
+      folder_path: entry.path,
+      note_path: note === null ? null : notePath,
+    });
+    results.push(...await readWorldLocationsRecursive(entry.path, [...relParts, entry.name]));
+  }
   return results;
 }
 
@@ -626,8 +636,9 @@ function promptShopLocation(npcNames) {
         + locs.map(l =>
             `<option value="${encodeURIComponent(JSON.stringify({ folder: l.folder_path, name: l.name }))}">${escapeHtml(l.display_name)}</option>`
           ).join('');
-    } catch {
-      select.innerHTML = '<option value="">Failed to load locations</option>';
+    } catch (e) {
+      select.innerHTML = '<option value="">No locations</option>';
+      showToast(`Could not load locations: ${errorText(e)}`);
     }
 
     select.addEventListener('change', () => {
@@ -692,11 +703,10 @@ document.addEventListener('click', async (e) => {
       };
     }
 
-    const res    = await fetch(`${API}${endpoint}`, {
+    const result = await fetchJson(`${API}${endpoint}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const result = await res.json();
 
     if (data.kind === 'npc' && result.markdown) {
       const npcType = payload.npc_type || 'Minor';
@@ -729,7 +739,7 @@ document.addEventListener('click', async (e) => {
       btn.disabled = false;
     }
   } catch (err) {
-    showToast(`Save failed: ${err.message}`);
+    showToast(`Save failed: ${errorText(err)}`);
     btn.disabled = false;
   }
 });
@@ -739,24 +749,20 @@ let _locationsCache = null;
 async function scanVaultLocations(dirPath) {
   const results = [];
   const EXCLUDE = ['ZZ_Workbench', '00 To Process'];
-  try {
-    const entries = await invoke('read_dir', { path: dirPath });
-    for (const entry of entries) {
-      if (!entry.is_dir || entry.name.startsWith('.') || EXCLUDE.includes(entry.name)) continue;
-      // Check for a same-name .md file or overview.md
-      for (const candidate of [`${entry.name}.md`, 'overview.md', 'Overview.md']) {
-        try {
-          const notePath = `${entry.path}/${candidate}`;
-          await invoke('read_text_file', { path: notePath });
-          results.push({ name: entry.name, path: notePath });
-          break;
-        } catch { /* not found */ }
+  const entries = await invoke('read_dir', { path: dirPath });
+  for (const entry of entries) {
+    if (!entry.is_dir || entry.name.startsWith('.') || EXCLUDE.includes(entry.name)) continue;
+    // Check for a same-name .md file or overview.md
+    for (const candidate of [`${entry.name}.md`, 'overview.md', 'Overview.md']) {
+      const notePath = `${entry.path}/${candidate}`;
+      if (await unlessNotFound(invoke('read_text_file', { path: notePath }), null) !== null) {
+        results.push({ name: entry.name, path: notePath });
+        break;
       }
-      // Recurse into subdirectory
-      const sub = await scanVaultLocations(entry.path);
-      results.push(...sub);
     }
-  } catch { /* unreadable dir */ }
+    // Recurse into subdirectory
+    results.push(...await scanVaultLocations(entry.path));
+  }
   return results;
 }
 
@@ -772,8 +778,9 @@ async function loadLocations(selectId, btnId) {
   try {
     _locationsCache = await scanVaultLocations(VAULT_PATH);
     populateSelect(select, btn, _locationsCache);
-  } catch {
-    select.innerHTML = '<option value="">Failed to load locations</option>';
+  } catch (e) {
+    select.innerHTML = '<option value="">No locations</option>';
+    showToast(`Could not load locations: ${errorText(e)}`);
   }
 }
 
@@ -820,7 +827,11 @@ document.getElementById('npc-generate-btn').addEventListener('click', async () =
     try {
       const content = await invoke('read_text_file', { path: locationPath });
       population = extractSection(content, 'Population');
-    } catch { /* file unreadable — use empty population */ }
+    } catch (e) {
+      showToast(`Could not read ${locationPath}: ${errorText(e)}`);
+      generateBtn.disabled = false;
+      return;
+    }
   }
 
   let fullText = '';
@@ -830,36 +841,23 @@ document.getElementById('npc-generate-btn').addEventListener('click', async () =
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ location_name: locationName, population, count }),
     });
-    const reader  = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const data = JSON.parse(line.slice(6));
-          if (data.token) {
-            fullText += data.token;
-            streamPre.textContent = fullText;
-            streamPre.scrollTop = streamPre.scrollHeight;
-          } else if (data.done) {
-            streamPre.style.display = 'none';
-            cards.innerHTML = renderNpcCards(fullText, locationName);
-            cards.style.display = 'block';
-          } else if (data.error) {
-            streamPre.textContent = `Error: ${data.error}`;
-          }
-        } catch { /* ignore */ }
+    await readSse(res, data => {
+      if (data.token) {
+        fullText += data.token;
+        streamPre.textContent = fullText;
+        streamPre.scrollTop = streamPre.scrollHeight;
+      } else if (data.done) {
+        streamPre.style.display = 'none';
+        cards.innerHTML = renderNpcCards(fullText, locationName);
+        cards.style.display = 'block';
+      } else if (data.warning) {
+        showToast(data.warning);
+      } else if (data.error) {
+        throw new Error(data.error);
       }
-    }
+    });
   } catch (e) {
-    streamPre.textContent = `Connection error: ${e.message}`;
+    showToast(`Generation failed: ${errorText(e)}`);
   } finally {
     generateBtn.disabled = false;
   }
@@ -966,12 +964,15 @@ document.getElementById('shop-generate-btn').addEventListener('click', async () 
   cards.style.display = 'none';
   cards.innerHTML = '';
 
-  let location_content = '';
+  let location_content, pc_info;
   try {
-    const fileContent = await invoke('read_text_file', { path: locationPath });
-    location_content = extractLocationContent(fileContent);
-  } catch { /* file unreadable */ }
-  const pc_info = await getActivePcInfo();
+    location_content = extractLocationContent(await invoke('read_text_file', { path: locationPath }));
+    pc_info = await getActivePcInfo();
+  } catch (e) {
+    showToast(`Could not read the vault: ${errorText(e)}`);
+    generateBtn.disabled = false;
+    return;
+  }
 
   let fullText = '';
   try {
@@ -980,36 +981,23 @@ document.getElementById('shop-generate-btn').addEventListener('click', async () 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ location_name: locationName, location_content, pc_info }),
     });
-    const reader  = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const data = JSON.parse(line.slice(6));
-          if (data.token) {
-            fullText += data.token;
-            streamPre.textContent = fullText;
-            streamPre.scrollTop = streamPre.scrollHeight;
-          } else if (data.done) {
-            streamPre.style.display = 'none';
-            cards.innerHTML = renderShopCards(fullText, locationName);
-            cards.style.display = 'block';
-          } else if (data.error) {
-            streamPre.textContent = `Error: ${data.error}`;
-          }
-        } catch { /* ignore */ }
+    await readSse(res, data => {
+      if (data.token) {
+        fullText += data.token;
+        streamPre.textContent = fullText;
+        streamPre.scrollTop = streamPre.scrollHeight;
+      } else if (data.done) {
+        streamPre.style.display = 'none';
+        cards.innerHTML = renderShopCards(fullText, locationName);
+        cards.style.display = 'block';
+      } else if (data.warning) {
+        showToast(data.warning);
+      } else if (data.error) {
+        throw new Error(data.error);
       }
-    }
+    });
   } catch (e) {
-    streamPre.textContent = `Connection error: ${e.message}`;
+    showToast(`Generation failed: ${errorText(e)}`);
   } finally {
     generateBtn.disabled = false;
   }
@@ -1048,15 +1036,13 @@ document.getElementById('header-title').addEventListener('click', resetToWelcome
 
 async function fetchSuggestions() {
   try {
-    const res = await fetch(`${API}/suggest`);
-    if (!res.ok) return;
-    const { questions } = await res.json();
-    if (Array.isArray(questions) && questions.length > 0) {
-      suggestions = questions;
-      updateChips(suggestions);
-    }
-  } catch {
-    // fail silently — chips stay in loading state
+    const { questions } = await fetchJson(`${API}/suggest`);
+    suggestions = questions;
+    updateChips(suggestions);
+  } catch (e) {
+    const container = document.getElementById('welcome-chips');
+    if (container) container.innerHTML = '';
+    showToast(`Could not load suggestions: ${errorText(e)}`);
   }
 }
 
@@ -1071,14 +1057,15 @@ function updateTokenDisplay(used) {
   label.className = 'token-bar-label' + (pct >= 1 ? ' over-limit' : pct >= 0.8 ? ' near-limit' : '');
 }
 
+/** Returns null when the count can't be read; the query is still allowed (the limit is advisory). */
 async function refreshTokens() {
   try {
-    const res = await fetch(`${API}/tokens`);
-    const { used } = await res.json();
+    const { used } = await fetchJson(`${API}/tokens`);
     updateTokenDisplay(used);
     return used;
-  } catch {
-    return 0;
+  } catch (e) {
+    showToast(`Could not read token usage: ${errorText(e)}`);
+    return null;
   }
 }
 
@@ -1118,30 +1105,19 @@ function confirmLimitModal(used) {
   });
 }
 
-// ── Toast notifications ────────────────────────────────────────────────
-function showToast(message, type = 'error') {
-  const existing = document.getElementById('toast');
-  if (existing) existing.remove();
-  const el = document.createElement('div');
-  el.id = 'toast';
-  el.className = `toast toast-${type}`;
-  el.textContent = message;
-  document.getElementById('app').appendChild(el);
-  requestAnimationFrame(() => el.classList.add('toast-visible'));
-  setTimeout(() => { el.classList.remove('toast-visible'); setTimeout(() => el.remove(), 300); }, 5000);
-}
-
 // ── Status polling ─────────────────────────────────────────────────────
 let _lastErrorText = null;
+let _serverSeen = false;
 
 async function checkStatus() {
   let delay = 3000;
   try {
-    const res  = await fetch(`${API}/status`);
-    const data = await res.json();
+    const data = await fetchJson(`${API}/status`);
+    if (!_serverSeen) { _serverSeen = true; refreshTokens(); initVersion(); }
     updateStatus(data);
     delay = data.loaded ? 10000 : 2000;
   } catch {
+    // Shown as the "Server offline" state, and polled again.
     updateStatus({ loaded: false, loading: false, error: 'offline' });
   }
   setTimeout(checkStatus, delay);
@@ -1218,7 +1194,7 @@ function updateStatus(data) {
     // Surface new errors as a toast (once per unique error)
     if (data.error !== _lastErrorText) {
       _lastErrorText = data.error;
-      showToast(`Index error: ${data.error.length > 60 ? data.error.slice(0, 60) + '… (click Details)' : data.error}`);
+      showToast(`Index error: ${data.error}`);
     }
   }
 }
@@ -1249,7 +1225,7 @@ function addMessage(role, text, id = null, typing = false) {
   return div;
 }
 
-function updateMessage(id, text, isError = false) {
+function updateMessage(id, text, muted = false) {
   const el = document.getElementById(id);
   if (!el) return;
   const inner = el.querySelector('.message-inner');
@@ -1261,7 +1237,7 @@ function updateMessage(id, text, isError = false) {
     textEl.className = 'message-text';
     inner.appendChild(textEl);
   }
-  textEl.style.color = isError ? '#c04040' : '';
+  textEl.style.opacity = muted ? '0.6' : '';
   textEl.textContent = text;
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
@@ -1280,7 +1256,7 @@ async function sendQuery(question) {
 
   // ── Pre-flight token check ──────────────────────────────────────────
   const used = await refreshTokens();
-  if (used >= DAILY_LIMIT) {
+  if (used !== null && used >= DAILY_LIMIT) {
     const proceed = await confirmLimitModal(used);
     if (!proceed) return;
   }
@@ -1306,48 +1282,28 @@ async function sendQuery(question) {
       body: JSON.stringify({ question: question.trim() }),
     });
 
-    if (!response.ok) throw new Error(`Server error ${response.status}`);
-
-    const reader  = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer    = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const data = JSON.parse(line.slice(6));
-          if (data.token) {
-            fullText += data.token;
-            updateMessage(msgId, fullText);
-          } else if (data.sources) {
-            showSources(data.sources);
-          } else if (data.tokens_used !== undefined) {
-            updateTokenDisplay(data.tokens_total ?? used + data.tokens_used);
-          } else if (data.limit_exceeded) {
-            // Server-side double-check tripped (race condition)
-            const proceed = await confirmLimitModal(data.used);
-            if (!proceed) {
-              updateMessage(msgId, 'Query cancelled — daily token limit reached.', true);
-              break;
-            }
-          } else if (data.error) {
-            updateMessage(msgId, `Error: ${data.error}`, true);
-          }
-        } catch {
-          // malformed SSE line — ignore
+    await readSse(response, async data => {
+      if (data.token) {
+        fullText += data.token;
+        updateMessage(msgId, fullText);
+      } else if (data.sources) {
+        showSources(data.sources);
+      } else if (data.tokens_used !== undefined) {
+        if (data.tokens_total !== null) updateTokenDisplay(data.tokens_total);
+      } else if (data.limit_exceeded) {
+        // Server-side double-check tripped (race condition)
+        if (!await confirmLimitModal(data.used)) {
+          updateMessage(msgId, 'Query cancelled — daily token limit reached.', true);
         }
+      } else if (data.warning) {
+        showToast(data.warning);
+      } else if (data.error) {
+        throw new Error(data.error);
       }
-    }
+    });
   } catch (e) {
-    updateMessage(msgId, `Connection failed: ${e.message}`, true);
+    updateMessage(msgId, fullText || 'No answer.', true);
+    showToast(`Query failed: ${errorText(e)}`);
   } finally {
     isQuerying       = false;
     sendBtn.disabled    = false;
@@ -1375,7 +1331,7 @@ function showSources(sources) {
     `;
     const openTarget = s.obsidian_url || buildObsidianUrl(s.file_path);
     if (openTarget) {
-      card.addEventListener('click', () => invoke('open_file', { path: openTarget }));
+      card.addEventListener('click', () => openFile(openTarget));
     }
     sourcesList.appendChild(card);
   }
@@ -1420,31 +1376,15 @@ attachChipListeners();
 // ── Init ───────────────────────────────────────────────────────────────
 checkStatus();
 
-// Fetch token usage as soon as the server is reachable, retrying until it responds
-async function initTokens() {
-  try {
-    const res = await fetch(`${API}/tokens`);
-    const { used } = await res.json();
-    updateTokenDisplay(used);
-  } catch {
-    setTimeout(initTokens, 2000);
-  }
-}
-initTokens();
-
-// Fetch version from /changelog on startup to populate the badge
+// Fetch version from /changelog to populate the badge
 async function initVersion() {
   try {
-    const res = await fetch(`${API}/changelog`);
-    if (!res.ok) return;
-    const data = await res.json();
-    const badge = document.getElementById('version-badge');
-    if (badge && data.version) badge.textContent = `v${data.version}`;
-  } catch {
-    setTimeout(initVersion, 5000);
+    const data = await fetchJson(`${API}/changelog`);
+    document.getElementById('version-badge').textContent = `v${data.version}`;
+  } catch (e) {
+    showToast(`Could not read the server version: ${errorText(e)}`);
   }
 }
-initVersion();
 
 // ── Tab navigation ─────────────────────────────────────────────────────
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1477,9 +1417,7 @@ async function loadChangelogTab() {
   const versionEl = document.getElementById('changelog-version');
   listEl.innerHTML = '<div class="vault-placeholder">Loading changelog…</div>';
   try {
-    const res = await fetch(`${API}/changelog`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const data = await fetchJson(`${API}/changelog`);
     _changelogLoaded = true;
     if (versionEl) versionEl.textContent = `v${data.version}`;
     document.getElementById('version-badge').textContent = `v${data.version}`;
@@ -1489,14 +1427,15 @@ async function loadChangelogTab() {
       return;
     }
     listEl.innerHTML = entries.map(e =>
-      `<div style="margin-bottom:0.5rem;line-height:1.6">` +
+      `<div class="changelog-row">` +
       `<span style="opacity:0.6">${escapeHtml(e.date)}</span> ` +
       `<code style="background:rgba(200,151,42,0.12);padding:0.1em 0.4em;border-radius:3px">${escapeHtml(e.hash)}</code> ` +
       `${escapeHtml(e.message)}` +
       `</div>`
     ).join('');
   } catch (err) {
-    listEl.innerHTML = `<div style="color:#c04040">Failed to load changelog: ${escapeHtml(err.message)}</div>`;
+    listEl.innerHTML = '<div class="vault-placeholder">Changelog unavailable.</div>';
+    showToast(`Failed to load changelog: ${errorText(err)}`);
   }
 }
 
@@ -1504,45 +1443,27 @@ document.getElementById('version-badge').addEventListener('click', switchToChang
 
 // ── Active PC names ────────────────────────────────────────────────────
 async function getActivePcNames() {
-  const pcDir = `${VAULT_PATH}/02 Characters/PCs`;
-  try {
-    const entries = await invoke('read_dir', { path: pcDir });
-    const names = [];
-    for (const entry of entries) {
-      if (entry.is_dir || !entry.name.endsWith('.md')) continue;
-      try {
-        const content = await invoke('read_text_file', { path: entry.path });
-        if (content.includes('#inactive') || content.includes('#deceased')) continue;
-        names.push(entry.name.replace('.md', ''));
-      } catch { /* skip */ }
-    }
-    return names;
-  } catch {
-    return [];
-  }
+  return (await readActivePcs()).map(pc => pc.name);
 }
 
 // ── Latest recap finder ────────────────────────────────────────────────
+/** null means there is no recap; a recap that can't be read throws. */
 async function findLatestRecap(subfolder) {
   const base = `${VAULT_PATH}/03 Story/Sessions/${subfolder}`;
-  try {
-    const yearEntries = await invoke('read_dir', { path: base });
-    const yearDirs = yearEntries
-      .filter(e => e.is_dir && /^\d{4}$/.test(e.name))
+  const yearEntries = await unlessNotFound(invoke('read_dir', { path: base }), []);
+  const yearDirs = yearEntries
+    .filter(e => e.is_dir && /^\d{4}$/.test(e.name))
+    .sort((a, b) => b.name.localeCompare(a.name));
+  for (const yearDir of yearDirs) {
+    const files = await invoke('read_dir', { path: yearDir.path });
+    const mdFiles = files
+      .filter(e => !e.is_dir && e.name.endsWith('.md'))
       .sort((a, b) => b.name.localeCompare(a.name));
-    for (const yearDir of yearDirs) {
-      try {
-        const files = await invoke('read_dir', { path: yearDir.path });
-        const mdFiles = files
-          .filter(e => !e.is_dir && e.name.endsWith('.md'))
-          .sort((a, b) => b.name.localeCompare(a.name));
-        if (mdFiles.length > 0) {
-          const content = await invoke('read_text_file', { path: mdFiles[0].path });
-          return { path: mdFiles[0].path, name: mdFiles[0].name, content };
-        }
-      } catch { /* skip year */ }
+    if (mdFiles.length > 0) {
+      const content = await invoke('read_text_file', { path: mdFiles[0].path });
+      return { path: mdFiles[0].path, name: mdFiles[0].name, content };
     }
-  } catch { /* dir not found */ }
+  }
   return null;
 }
 
@@ -1577,9 +1498,6 @@ async function threadsRequest(method, path, body) {
   return data;
 }
 
-// Tauri commands reject with plain strings
-const errorText = e => (typeof e === 'string' ? e : e.message);
-
 // ── Threads tab ─────────────────────────────────────────────────────────
 const _threadsEmptyHtml = document.getElementById('threads-empty').innerHTML;
 
@@ -1596,7 +1514,8 @@ async function loadThreadsTab() {
   } catch (e) {
     document.getElementById('thread-matrix-wrap').style.display = 'none';
     empty.style.display = 'block';
-    empty.textContent = `Could not load plot threads: ${errorText(e)}`;
+    empty.textContent = 'Plot threads unavailable.';
+    showToast(`Could not load plot threads: ${errorText(e)}`);
   }
 }
 
@@ -1724,7 +1643,7 @@ async function openThreadsScanModal() {
 
     body.innerHTML = `<div class="threads-modal-loading"><div class="overlay-spinner"></div><div>Extracting threads\u2026</div></div>`;
 
-    const res = await fetch(`${API}/threads/extract`, {
+    const data = await fetchJson(`${API}/threads/extract`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1732,8 +1651,8 @@ async function openThreadsScanModal() {
         dm_recap: dmRecap?.content || '',
       }),
     });
-    const data = await res.json();
-    const proposed = data.proposed || [];
+    if (data.warning) showToast(data.warning);
+    const proposed = data.proposed;
 
     if (proposed.length === 0) {
       body.innerHTML = `<div class="threads-modal-error">No clear plot threads found in the latest recap.</div>`;
@@ -1760,7 +1679,8 @@ async function openThreadsScanModal() {
     modal._proposed     = proposed;
     confirmBtn.disabled = false;
   } catch (e) {
-    body.innerHTML = `<div class="threads-modal-error">Error: ${escapeHtml(errorText(e))}</div>`;
+    modal.style.display = 'none';
+    showToast(`Thread scan failed: ${errorText(e)}`);
   }
 }
 
@@ -1818,10 +1738,18 @@ async function loadSessionTab() {
   dmNameEl.textContent        = '\u2014';
   dmContentEl.textContent     = '\u2014';
 
-  const [playerRecap, dmRecap] = await Promise.all([
-    findLatestRecap('Recap - Player'),
-    findLatestRecap('Recap - DM - Element Tables'),
-  ]);
+  let playerRecap, dmRecap;
+  try {
+    [playerRecap, dmRecap] = await Promise.all([
+      findLatestRecap('Recap - Player'),
+      findLatestRecap('Recap - DM - Element Tables'),
+    ]);
+  } catch (e) {
+    _sessionLoaded = false;
+    for (const el of [playerNameEl, playerContentEl]) el.textContent = 'Unavailable';
+    showToast(`Could not load recaps: ${errorText(e)}`);
+    return;
+  }
 
   _sessionPlayerRecap = playerRecap;
   _sessionDmRecap     = dmRecap;
@@ -1869,7 +1797,7 @@ document.getElementById('session-scan-btn').addEventListener('click', async () =
 
   // Token pre-flight
   const used = await refreshTokens();
-  if (used >= DAILY_LIMIT) {
+  if (used !== null && used >= DAILY_LIMIT) {
     const proceed = await confirmLimitModal(used);
     if (!proceed) {
       scanBtn.disabled = false;
@@ -1888,35 +1816,21 @@ document.getElementById('session-scan-btn').addEventListener('click', async () =
       }),
     });
 
-    const reader  = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const data = JSON.parse(line.slice(6));
-          if (data.token) {
-            fullText += data.token;
-            streamPre.textContent = fullText;
-            streamPre.scrollTop   = streamPre.scrollHeight;
-          } else if (data.limit_exceeded) {
-            const proceed = await confirmLimitModal(data.used);
-            if (!proceed) break;
-          } else if (data.error) {
-            streamPre.textContent = `Error: ${data.error}`;
-          }
-        } catch { /* ignore */ }
+    await readSse(res, async data => {
+      if (data.token) {
+        fullText += data.token;
+        streamPre.textContent = fullText;
+        streamPre.scrollTop   = streamPre.scrollHeight;
+      } else if (data.limit_exceeded) {
+        await confirmLimitModal(data.used);
+      } else if (data.warning) {
+        showToast(data.warning);
+      } else if (data.error) {
+        throw new Error(data.error);
       }
-    }
+    });
   } catch (e) {
-    streamPre.textContent = `Connection error: ${e.message}`;
+    showToast(`Next-steps scan failed: ${errorText(e)}`);
   } finally {
     scanBtn.disabled = false;
   }
@@ -1962,14 +1876,19 @@ function _vaultExtractTags(content) {
   return [...tags];
 }
 
-async function _vaultScanDir(dirPath) {
+async function _vaultScanDir(dirPath, failures) {
   const files = [];
   let entries;
-  try { entries = await invoke('read_dir', { path: dirPath }); } catch { return files; }
+  try {
+    entries = await invoke('read_dir', { path: dirPath });
+  } catch (e) {
+    failures.push(`${dirPath}: ${errorText(e)}`);
+    return files;
+  }
   for (const entry of entries) {
     if (entry.is_dir) {
       if (!VAULT_IGNORE_DIRS.has(entry.name)) {
-        files.push(...await _vaultScanDir(entry.path));
+        files.push(...await _vaultScanDir(entry.path, failures));
       }
     } else if (entry.name.endsWith('.md')) {
       try {
@@ -1979,7 +1898,9 @@ async function _vaultScanDir(dirPath) {
         const tags = _vaultExtractTags(content);
         const relPath = entry.path.slice(VAULT_PATH.length + 1);
         files.push({ name: entry.name.replace(/\.md$/, ''), path: entry.path, rel_path: relPath, blank, stub, tags });
-      } catch { /* skip unreadable */ }
+      } catch (e) {
+        failures.push(`${entry.path}: ${errorText(e)}`);
+      }
     }
   }
   return files;
@@ -1995,13 +1916,15 @@ async function loadVaultTab() {
   document.getElementById('vault-file-list').innerHTML = '<div class="vault-placeholder">Scanning vault…</div>';
   document.getElementById('vault-scan-btn').disabled = true;
   try {
-    _vaultAllFiles = await _vaultScanDir(VAULT_PATH);
+    const failures = [];
+    _vaultAllFiles = await _vaultScanDir(VAULT_PATH, failures);
     _vaultAllFiles.sort((a, b) => a.name.localeCompare(b.name));
     _updateVaultStatus();
     _renderVaultFileList(_vaultFilteredFiles());
+    reportUnreadable('Vault scan', failures);
   } catch (e) {
-    document.getElementById('vault-file-list').innerHTML =
-      `<div class="vault-placeholder vault-error">Scan failed: ${escapeHtml(e.message)}</div>`;
+    document.getElementById('vault-file-list').innerHTML = '<div class="vault-placeholder">Vault unavailable.</div>';
+    showToast(`Scan failed: ${errorText(e)}`);
   } finally {
     document.getElementById('vault-scan-btn').disabled = false;
   }
@@ -2055,7 +1978,7 @@ document.getElementById('vault-file-list').addEventListener('click', e => {
   const item = e.target.closest('.vault-file-item');
   if (!item) return;
   const url = buildObsidianUrl(item.dataset.path);
-  if (url) invoke('open_file', { path: url });
+  if (url) openFile(url);
 });
 
 document.getElementById('vault-scan-btn').addEventListener('click', async () => {
@@ -2065,13 +1988,15 @@ document.getElementById('vault-scan-btn').addEventListener('click', async () => 
   _vaultAllFiles = null;
   document.getElementById('vault-file-list').innerHTML = '<div class="vault-placeholder">Scanning vault…</div>';
   try {
-    _vaultAllFiles = await _vaultScanDir(VAULT_PATH);
+    const failures = [];
+    _vaultAllFiles = await _vaultScanDir(VAULT_PATH, failures);
     _vaultAllFiles.sort((a, b) => a.name.localeCompare(b.name));
     _updateVaultStatus();
     _renderVaultFileList(_vaultFilteredFiles());
-    showToast('Vault scan complete', 'success');
+    if (failures.length) reportUnreadable('Vault scan', failures);
+    else showToast('Vault scan complete', 'success');
   } catch (e) {
-    showToast(`Scan failed: ${e.message}`);
+    showToast(`Scan failed: ${errorText(e)}`);
   } finally {
     btn.disabled = false;
     btn.textContent = '↻ Rescan';
@@ -2086,7 +2011,7 @@ document.getElementById('vault-suggest-btn').addEventListener('click', () => {
   const pool = preferred.length ? preferred : candidates;
   const choice = pool[Math.floor(Math.random() * pool.length)];
   const url = buildObsidianUrl(choice.path);
-  if (url) invoke('open_file', { path: url });
+  if (url) openFile(url);
   _renderVaultFileList(_vaultFilteredFiles());
   requestAnimationFrame(() => _highlightVaultSuggestion(choice.path));
 });
@@ -2231,9 +2156,16 @@ async function _scanVaultForLinks() {
   const all = [];
   const map = {};
 
+  const failures = [];
+
   async function scanDir(dirPath) {
     let entries;
-    try { entries = await invoke('read_dir', { path: dirPath }); } catch { return; }
+    try {
+      entries = await invoke('read_dir', { path: dirPath });
+    } catch (e) {
+      failures.push(`${dirPath}: ${errorText(e)}`);
+      return;
+    }
     for (const entry of entries) {
       if (entry.is_dir) {
         if (!VAULT_IGNORE_DIRS.has(entry.name)) await scanDir(entry.path);
@@ -2246,12 +2178,15 @@ async function _scanVaultForLinks() {
           const content = await invoke('read_text_file', { path: entry.path });
           const id = _fmGetField(content, 'rpgmanager_id');
           if (id) map[id] = info;
-        } catch { /* skip unreadable */ }
+        } catch (e) {
+          failures.push(`${entry.path}: ${errorText(e)}`);
+        }
       }
     }
   }
 
   await scanDir(VAULT_PATH);
+  reportUnreadable('Vault link scan', failures);
   return { all, map };
 }
 
@@ -2288,8 +2223,9 @@ async function loadLinksTab(force = false) {
     _linksLoaded = true;
     _renderLinksList();
   } catch (e) {
-    document.getElementById('links-status').textContent = `Error: ${e.message}`;
+    document.getElementById('links-status').textContent = 'Unavailable';
     document.getElementById('links-list').innerHTML = '';
+    showToast(`Could not load links: ${errorText(e)}`);
   }
 }
 
@@ -2459,7 +2395,9 @@ async function _openCreateInDb(filePath, fileName) {
       const v = _fmGetField(raw, f.key);
       if (v) prefill[f.key] = v;
     }
-  } catch (_) {}
+  } catch (e) {
+    showToast(`Could not read ${filePath}, so only the name is filled in: ${errorText(e)}`);
+  }
   _openEntityEdit(prefill);
 }
 
@@ -2538,7 +2476,7 @@ async function _saveEntity() {
     _renderLinksList();
     showToast(_entityEditId === null ? 'Created!' : 'Saved!', 'success');
   } catch (err) {
-    showToast(`Save failed: ${err.message}`);
+    showToast(`Save failed: ${errorText(err)}`);
   } finally {
     saveBtn.disabled = false;
   }
@@ -2548,18 +2486,18 @@ async function _deleteEntity(id) {
   const schema = ENTITY_SCHEMA[_linksEntityType];
   if (!schema) return;
   const entity = _linksEntities.find(e => String(e.id) === String(id));
-  if (!confirm(`Delete "${entity?.name || id}"? This cannot be undone.`)) return;
-  try {
-    await tursoExecute(`DELETE FROM ${schema.table} WHERE id=?`, [id]);
-    _linksEntities = _linksEntities.filter(e => String(e.id) !== String(id));
-    delete _linksVaultMap[String(id)];
-    _linksExpandedId = null;
-    document.getElementById('links-entity-modal').style.display = 'none';
-    _renderLinksList();
-    showToast('Deleted', 'success');
-  } catch (err) {
-    showToast(`Delete failed: ${err.message}`);
-  }
+  confirmDialog({
+    message: `Delete "${entity?.name || id}" from RPGManager? This cannot be undone.`,
+    onConfirm: async () => {
+      await tursoExecute(`DELETE FROM ${schema.table} WHERE id=?`, [id]);
+      _linksEntities = _linksEntities.filter(e => String(e.id) !== String(id));
+      delete _linksVaultMap[String(id)];
+      _linksExpandedId = null;
+      document.getElementById('links-entity-modal').style.display = 'none';
+      _renderLinksList();
+      showToast('Deleted', 'success');
+    },
+  });
 }
 
 // ── Vault doc CRUD ────────────────────────────────────────────────────────
@@ -2578,7 +2516,7 @@ async function _openVaultEdit(filePath) {
     ta.value = await invoke('read_text_file', { path: filePath });
     document.getElementById('links-vault-edit-save').disabled = false;
   } catch (err) {
-    showToast(`Could not read file: ${err.message}`);
+    showToast(`Could not read file: ${errorText(err)}`);
     document.getElementById('links-vault-edit-modal').style.display = 'none';
   }
 }
@@ -2593,7 +2531,7 @@ async function _saveVaultContent() {
     _renderLinksList();
     showToast('Saved!', 'success');
   } catch (err) {
-    showToast(`Save failed: ${err.message}`);
+    showToast(`Save failed: ${errorText(err)}`);
   }
 }
 
@@ -2609,7 +2547,12 @@ async function _createVaultDoc(suggestedName, dbId) {
       .filter(e => e.is_dir && !e.name.startsWith('.'))
       .map(e => e.name)
       .sort();
-  } catch (_) { /* entity dir may have no subdirs */ }
+  } catch (e) {
+    if (!isNotFound(e)) {
+      showToast(`Could not list ${entityPath}: ${errorText(e)}`);
+      return;
+    }
+  }
 
   const select = document.getElementById('links-create-vault-folder');
   select.innerHTML =
@@ -2674,25 +2617,25 @@ async function _doCreateVaultDoc() {
     await loadLinksTab(true);
     await _openVaultEdit(filePath);
   } catch (err) {
-    showToast(`Create failed: ${err.message}`);
+    showToast(`Create failed: ${errorText(err)}`);
   }
 }
 
-async function _deleteVaultDoc(filePath, fileName) {
-  if (!confirm(`Delete "${fileName}"? This cannot be undone.`)) return;
-  try {
-    await invoke('delete_file', { path: filePath });
-    _linksVaultOnly = _linksVaultOnly.filter(f => f.path !== filePath);
-    for (const [id, info] of Object.entries(_linksVaultMap)) {
-      if (info.path === filePath) { delete _linksVaultMap[id]; break; }
-    }
-    _linksExpandedVaultPath = null;
-    _linksVaultContentCache = {};
-    _renderLinksList();
-    showToast('Deleted', 'success');
-  } catch (err) {
-    showToast(`Delete failed: ${err.message}`);
-  }
+function _deleteVaultDoc(filePath, fileName) {
+  confirmDialog({
+    message: `Delete the vault note "${fileName}"? This cannot be undone.`,
+    onConfirm: async () => {
+      await invoke('delete_file', { path: filePath });
+      _linksVaultOnly = _linksVaultOnly.filter(f => f.path !== filePath);
+      for (const [id, info] of Object.entries(_linksVaultMap)) {
+        if (info.path === filePath) { delete _linksVaultMap[id]; break; }
+      }
+      _linksExpandedVaultPath = null;
+      _linksVaultContentCache = {};
+      _renderLinksList();
+      showToast('Deleted', 'success');
+    },
+  });
 }
 
 async function _loadVaultContent(key, filePath) {
@@ -2709,7 +2652,8 @@ async function _loadVaultContent(key, filePath) {
     _linksVaultContentCache[key] = html;
     _updateVaultEl(key, html);
   } catch (err) {
-    _updateVaultEl(key, `<span class="text-dim">Could not read file: ${escapeHtml(err.message)}</span>`);
+    _updateVaultEl(key, '<span class="text-dim">Unavailable</span>');
+    showToast(`Could not read ${filePath}: ${errorText(err)}`);
   }
 }
 
@@ -2743,7 +2687,7 @@ async function _doLink(id, filePath) {
     _renderLinksList();
     showToast('Linked!', 'success');
   } catch (e) {
-    showToast(`Link failed: ${e.message}`);
+    showToast(`Link failed: ${errorText(e)}`);
   }
 }
 
@@ -2755,7 +2699,7 @@ async function _doUnlink(id, filePath) {
     _renderLinksList();
     showToast('Unlinked', 'success');
   } catch (e) {
-    showToast(`Unlink failed: ${e.message}`);
+    showToast(`Unlink failed: ${errorText(e)}`);
   }
 }
 
@@ -2890,7 +2834,7 @@ document.getElementById('links-list').addEventListener('click', async e => {
 
   if (openBtn) {
     const url = buildObsidianUrl(openBtn.dataset.path);
-    if (url) invoke('open_file', { path: url });
+    if (url) openFile(url);
   } else if (unlinkBtn) {
     await _doUnlink(unlinkBtn.dataset.id, unlinkBtn.dataset.path);
   } else if (linkBtn) {
@@ -2909,7 +2853,7 @@ document.getElementById('links-list').addEventListener('click', async e => {
     await _createVaultDoc(createVaultBtn.dataset.name, createVaultBtn.dataset.id);
   } else if (deleteVaultBtn) {
     e.stopPropagation();
-    await _deleteVaultDoc(deleteVaultBtn.dataset.path, deleteVaultBtn.dataset.name);
+    _deleteVaultDoc(deleteVaultBtn.dataset.path, deleteVaultBtn.dataset.name);
   } else if (createInDbBtn) {
     e.stopPropagation();
     await _openCreateInDb(createInDbBtn.dataset.path, createInDbBtn.dataset.name);

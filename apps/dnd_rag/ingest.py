@@ -17,9 +17,10 @@ _TRACKER_URL = "https://token-tracker-roan.vercel.app/api/tokens"
 
 def _report_tokens(count: int) -> None:
     try:
-        httpx.post(_TRACKER_URL, json={"tokens": count}, timeout=5.0)
-    except Exception:
-        pass
+        httpx.post(_TRACKER_URL, json={"tokens": count}, timeout=5.0).raise_for_status()
+    except httpx.HTTPError as exc:
+        # The index is already saved, so warn (in the job's log) rather than fail the sync.
+        print(f"WARNING: could not record {count:,} tokens in the token tracker: {exc}", file=sys.stderr)
 
 def clean_obsidian_syntax(text):
     """Clean Obsidian-specific syntax for better RAG"""
@@ -157,13 +158,7 @@ def load_documents_with_retry(attempts=5, delays=(2, 5, 15, 30, 60)):
     Per-file loading isolates retries so only the locked file waits.
     """
     def is_excluded(path):
-        for excl_dir in EXCLUDE_DIRS:
-            try:
-                path.relative_to(OBSIDIAN_VAULT / excl_dir)
-                return True
-            except ValueError:
-                pass
-        return False
+        return any(path.is_relative_to(OBSIDIAN_VAULT / excl_dir) for excl_dir in EXCLUDE_DIRS)
 
     all_files = [
         p for p in sorted(OBSIDIAN_VAULT.rglob("*.md"))
@@ -201,16 +196,13 @@ print(f"Loaded {len(documents)} documents")
 
 def get_category(file_path: str) -> str:
     """Derive a human-readable category from the file's folder path within the vault."""
-    try:
-        rel = Path(file_path).relative_to(OBSIDIAN_VAULT)
-        parts = list(rel.parts[:-1])  # drop the filename
-        if not parts:
-            return "General"
-        # Strip leading number prefix from top-level folder (e.g. "01 World" -> "World")
-        parts[0] = re.sub(r'^\d+\s+', '', parts[0])
-        return " / ".join(parts)
-    except ValueError:
+    rel = Path(file_path).relative_to(OBSIDIAN_VAULT)
+    parts = list(rel.parts[:-1])  # drop the filename
+    if not parts:
         return "General"
+    # Strip leading number prefix from top-level folder (e.g. "01 World" -> "World")
+    parts[0] = re.sub(r'^\d+\s+', '', parts[0])
+    return " / ".join(parts)
 
 print("Preprocessing documents...")
 for doc in documents:

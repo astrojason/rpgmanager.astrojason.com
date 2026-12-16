@@ -57,19 +57,56 @@ def _pop_usage() -> int:
         return n
 
 
+class TrackerError(RuntimeError):
+    pass
+
+
 def _get_tokens_used() -> int:
     try:
         res = httpx.get(_TRACKER_URL, timeout=5.0)
-        return res.json().get("tokens", 0)
-    except Exception:
-        return 0  # fail open
+        res.raise_for_status()
+        return int(res.json()["tokens"])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise TrackerError(f"Could not read token usage from the token tracker: {exc}") from exc
 
 
 def _report_tokens(count: int) -> None:
     try:
-        httpx.post(_TRACKER_URL, json={"tokens": count}, timeout=5.0)
-    except Exception:
-        pass  # fail silently
+        httpx.post(_TRACKER_URL, json={"tokens": count}, timeout=5.0).raise_for_status()
+    except httpx.HTTPError as exc:
+        raise TrackerError(f"Could not record {count:,} tokens in the token tracker: {exc}") from exc
+
+
+# The tracker is advisory (see INTEGRATION.md): a request goes ahead without it, carrying a warning.
+async def _tokens_or_warning() -> tuple[int | None, str | None]:
+    try:
+        return await asyncio.get_running_loop().run_in_executor(None, _get_tokens_used), None
+    except TrackerError as exc:
+        print(f"[server] {exc}", file=sys.stderr)
+        return None, str(exc)
+
+
+async def _record_or_warning(count: int) -> str | None:
+    try:
+        await asyncio.get_running_loop().run_in_executor(None, _report_tokens, count)
+    except TrackerError as exc:
+        print(f"[server] {exc}", file=sys.stderr)
+        return str(exc)
+    return None
+
+
+def _event(**data) -> str:
+    return f"data: {json.dumps(data)}\n\n"
+
+
+_usage_error: str | None = None
+
+
+def _pop_usage_error() -> str | None:
+    global _usage_error
+    with _usage_lock:
+        error, _usage_error = _usage_error, None
+        return error
 
 
 class _LLMUsageCallback:
@@ -93,8 +130,11 @@ class _LLMUsageCallback:
             total = getattr(usage, "total_tokens", 0) if usage else 0
             if total:
                 _add_usage(total)
-        except Exception:
-            pass
+        except Exception as exc:
+            # LlamaIndex swallows errors raised from callbacks, so keep it for the response.
+            global _usage_error
+            with _usage_lock:
+                _usage_error = f"Could not count the tokens this query used: {exc}"
 
     def start_trace(self, trace_id=None):
         pass
@@ -334,8 +374,10 @@ async def get_status():
 
 @app.get("/tokens")
 async def get_tokens():
-    loop = asyncio.get_running_loop()
-    used = await loop.run_in_executor(None, _get_tokens_used)
+    used, error = await _tokens_or_warning()
+    if error:
+        from fastapi import HTTPException
+        raise HTTPException(502, error)
     return {"used": used, "limit": _DAILY_LIMIT}
 
 
@@ -470,8 +512,10 @@ async def generate_npcs_endpoint(req: NpcRequest):
                     full_text += value
                     yield f"data: {json.dumps({'token': value})}\n\n"
                 elif kind == "done":
+                    warning = await _record_or_warning(value)
+                    if warning:
+                        yield _event(warning=warning)
                     yield 'data: {"done": true}\n\n'
-                    loop.run_in_executor(None, _report_tokens, value)
                     break
                 else:
                     yield f"data: {json.dumps({'error': value})}\n\n"
@@ -532,8 +576,10 @@ async def generate_shops_endpoint(req: ShopRequest):
                     full_text += value
                     yield f"data: {json.dumps({'token': value})}\n\n"
                 elif kind == "done":
+                    warning = await _record_or_warning(value)
+                    if warning:
+                        yield _event(warning=warning)
                     yield 'data: {"done": true}\n\n'
-                    loop.run_in_executor(None, _report_tokens, value)
                     break
                 else:
                     yield f"data: {json.dumps({'error': value})}\n\n"
@@ -566,20 +612,16 @@ async def suggest_endpoint():
         f"Campaign notes:\n{context}\n\nJSON array:"
     )
 
+    from fastapi import HTTPException
     loop = asyncio.get_running_loop()
     try:
         response = await loop.run_in_executor(None, lambda: Settings.llm.complete(prompt))
         text = response.text.strip()
-        start = text.find('[')
-        end = text.rfind(']') + 1
-        if start >= 0 and end > start:
-            questions = json.loads(text[start:end])
-            if isinstance(questions, list):
-                return {"questions": [str(q) for q in questions[:5]]}
+        questions = json.loads(text[text.index('['):text.rindex(']') + 1])
     except Exception as exc:
         print(f"[server] /suggest failed: {exc}", file=sys.stderr)
-
-    return {"questions": []}
+        raise HTTPException(500, f"Could not generate suggestions: {exc}") from exc
+    return {"questions": [str(q) for q in questions[:5]]}
 
 
 @app.post("/query")
@@ -602,8 +644,10 @@ async def query_endpoint(req: QueryRequest):
             import queue as _queue
             # ── Pre-flight: check daily token limit ──────────────────────
             loop = asyncio.get_running_loop()
-            used = await loop.run_in_executor(None, _get_tokens_used)
-            if used >= _DAILY_LIMIT:
+            used, warning = await _tokens_or_warning()
+            if warning:
+                yield _event(warning=warning)
+            if used is not None and used >= _DAILY_LIMIT:
                 payload = json.dumps({
                     "limit_exceeded": True,
                     "used": used,
@@ -649,8 +693,9 @@ async def query_endpoint(req: QueryRequest):
             # Use actual token count captured by _LLMUsageCallback
             total_tokens = _pop_usage()
 
-            # Report in background (non-blocking)
-            loop.run_in_executor(None, _report_tokens, total_tokens)
+            usage_error = _pop_usage_error()
+            if usage_error:
+                yield _event(warning=usage_error)
 
             # Build sources list
             sources = []
@@ -674,8 +719,11 @@ async def query_endpoint(req: QueryRequest):
             payload = json.dumps({"sources": sources})
             yield f"data: {payload}\n\n"
 
-            payload = json.dumps({"tokens_used": total_tokens, "tokens_total": used + total_tokens})
-            yield f"data: {payload}\n\n"
+            yield _event(tokens_used=total_tokens, tokens_total=None if used is None else used + total_tokens)
+
+            warning = await _record_or_warning(total_tokens)
+            if warning:
+                yield _event(warning=warning)
 
             yield 'data: {"done": true}\n\n'
 
@@ -981,21 +1029,17 @@ async def extract_threads(req: ThreadsExtractRequest):
     try:
         response = await loop.run_in_executor(None, lambda: Settings.llm.complete(prompt))
         text = response.text.strip()
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        if start >= 0 and end > start:
-            data = json.loads(text[start:end])
-            proposed = data.get("proposed", [])
-            if isinstance(proposed, list):
-                raw = getattr(response, "raw", None)
-                usage = getattr(raw, "usage", None) if raw else None
-                tokens_used = getattr(usage, "total_tokens", 0) if usage else 0
-                loop.run_in_executor(None, _report_tokens, tokens_used)
-                return {"proposed": proposed}
+        data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        proposed = data["proposed"]
+        if not isinstance(proposed, list):
+            raise ValueError("'proposed' is not a list")
     except Exception as exc:
         print(f"[server] /threads/extract failed: {exc}", file=sys.stderr)
-        raise HTTPException(status_code=500, detail=str(exc))
-    return {"proposed": []}
+        raise HTTPException(status_code=500, detail=f"No usable JSON from the model: {exc}") from exc
+    raw = getattr(response, "raw", None)
+    usage = getattr(raw, "usage", None) if raw else None
+    warning = await _record_or_warning(getattr(usage, "total_tokens", 0) if usage else 0)
+    return {"proposed": proposed, "warning": warning}
 
 
 # ---------------------------------------------------------------------------
@@ -1019,8 +1063,10 @@ async def session_next_steps_endpoint(req: SessionNextStepsRequest):
 
         # Token guard
         loop = asyncio.get_running_loop()
-        used = await loop.run_in_executor(None, _get_tokens_used)
-        if used >= _DAILY_LIMIT:
+        used, warning = await _tokens_or_warning()
+        if warning:
+            yield _event(warning=warning)
+        if used is not None and used >= _DAILY_LIMIT:
             yield f"data: {json.dumps({'limit_exceeded': True, 'used': used, 'limit': _DAILY_LIMIT})}\n\n"
             return
 
@@ -1070,8 +1116,10 @@ async def session_next_steps_endpoint(req: SessionNextStepsRequest):
                 if kind == "token":
                     yield f"data: {json.dumps({'token': value})}\n\n"
                 elif kind == "done":
+                    warning = await _record_or_warning(value)
+                    if warning:
+                        yield _event(warning=warning)
                     yield 'data: {"done": true}\n\n'
-                    loop.run_in_executor(None, _report_tokens, value)
                     break
                 else:
                     yield f"data: {json.dumps({'error': value})}\n\n"
