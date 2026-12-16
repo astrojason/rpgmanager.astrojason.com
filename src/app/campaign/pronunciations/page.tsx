@@ -1,39 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { NPC,Location,Faction,Item,Deity,CalendarWeekday,CalendarMonth,CalendarData } from "@/types/interfaces";
-import { fetchJson } from '@/utils/fetchJson';
 import { PronSection,SearchAndFilter } from "./parts";
+import { filterSections, usePronunciations } from "./usePronunciations";
 
 export default function PronunciationsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
 
-  const { data: npcData = [], isPending: loading } = useQuery<NPC[]>({
-    queryKey: ['/api/data/npcs'],
-    queryFn: () => fetchJson('/api/data/npcs'),
-  });
-  const { data: locationData = [] } = useQuery<Location[]>({
-    queryKey: ['/api/data/locations'],
-    queryFn: () => fetchJson('/api/data/locations'),
-  });
-  const { data: factionData = [] } = useQuery<Faction[]>({
-    queryKey: ['/api/data/factions'],
-    queryFn: () => fetchJson('/api/data/factions'),
-  });
-  const { data: itemData = [] } = useQuery<Item[]>({
-    queryKey: ['/api/data/items'],
-    queryFn: () => fetchJson('/api/data/items'),
-  });
-  const { data: deityData = [] } = useQuery<Deity[]>({
-    queryKey: ['/api/data/deities'],
-    queryFn: () => fetchJson('/api/data/deities'),
-  });
-  const { data: calendarData = null } = useQuery<CalendarData | null>({
-    queryKey: ['/api/data/calendar'],
-    queryFn: () => fetchJson('/api/data/calendar'),
-  });
+  const { loading, sections } = usePronunciations();
 
   if (loading) {
     return (
@@ -46,51 +21,8 @@ export default function PronunciationsPage() {
     );
   }
 
-  const flattenLocations = (data: Location[]): Array<{ name: string; pronunciation?: string }> => {
-    let result: Array<{ name: string; pronunciation?: string }> = [];
-    for (const loc of data) {
-      result.push({ name: loc.name, pronunciation: loc.pronunciation });
-      if (Array.isArray(loc.locations)) result = result.concat(flattenLocations(loc.locations));
-    }
-    return result;
-  };
-
-  const visibleNPCs = npcData
-    .filter((npc) => !npc.hidden && !npc.nameHidden && !npc.hide_name)
-    .map((npc) => ({ name: npc.name || npc.aka || "", pronunciation: npc.pronunciation || "" }))
-    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-
-  const allLocations = flattenLocations(locationData);
-  const calendarMonths: CalendarMonth[] = calendarData?.static?.months ?? [];
-  const calendarWeekdays: CalendarWeekday[] = calendarData?.static?.weekdays ?? [];
-
-  const visibleItems = itemData
-    .filter((it) => !it.hidden && it.pronunciation)
-    .map((it) => ({ name: it.name, pronunciation: it.pronunciation }))
-    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-
-  const visibleDeities = deityData
-    .filter((d) => !d.hidden && d.pronunciation)
-    .map((d) => ({ name: d.name, pronunciation: d.pronunciation }))
-    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-
-  const filterItems = (items: Array<{ name: string; pronunciation?: string }>) =>
-    items.filter(
-      (item) =>
-        !searchTerm.trim() ||
-        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (item.pronunciation && item.pronunciation.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
-
-  const filteredNPCs      = (activeFilter === "all" || activeFilter === "npcs")      ? filterItems(visibleNPCs)      : [];
-  const filteredLocations = (activeFilter === "all" || activeFilter === "locations") ? filterItems(allLocations)     : [];
-  const filteredFactions  = (activeFilter === "all" || activeFilter === "factions")  ? filterItems(factionData)      : [];
-  const filteredItems     = (activeFilter === "all" || activeFilter === "items")     ? filterItems(visibleItems)     : [];
-  const filteredDeities   = (activeFilter === "all" || activeFilter === "deities")   ? filterItems(visibleDeities)   : [];
-  const filteredMonths    = (activeFilter === "all" || activeFilter === "months")    ? filterItems(calendarMonths)   : [];
-  const filteredWeekdays  = (activeFilter === "all" || activeFilter === "days")      ? filterItems(calendarWeekdays) : [];
-
-  const totalResults = filteredNPCs.length + filteredLocations.length + filteredFactions.length + filteredItems.length + filteredDeities.length + filteredMonths.length + filteredWeekdays.length;
+  const shown = filterSections(sections, activeFilter, searchTerm);
+  const totalResults = shown.reduce((total, section) => total + section.items.length, 0);
 
   return (
     <div className="pt-9 px-14 pb-20 overflow-y-auto h-full">
@@ -111,27 +43,9 @@ export default function PronunciationsPage() {
       <SearchAndFilter searchTerm={searchTerm} setSearchTerm={setSearchTerm} setActiveFilter={setActiveFilter} activeFilter={activeFilter} />
 
       {/* Sections */}
-      {filteredNPCs.length > 0 && (
-        <PronSection glyph="☥" title="Souls & Strangers" items={filteredNPCs} />
-      )}
-      {filteredLocations.length > 0 && (
-        <PronSection glyph="✠" title="Places of the Realm" items={filteredLocations} />
-      )}
-      {filteredFactions.length > 0 && (
-        <PronSection glyph="⚑" title="Banners & Orders" items={filteredFactions} />
-      )}
-      {filteredItems.length > 0 && (
-        <PronSection glyph="⚔" title="Relics & Artefacts" items={filteredItems} />
-      )}
-      {filteredDeities.length > 0 && (
-        <PronSection glyph="✦" title="Divinities & Powers" items={filteredDeities} />
-      )}
-      {filteredMonths.length > 0 && (
-        <PronSection glyph="☽" title="Months of the Realm" items={filteredMonths} />
-      )}
-      {filteredWeekdays.length > 0 && (
-        <PronSection glyph="✦" title="Days of the Tenday" items={filteredWeekdays} />
-      )}
+      {shown.map((section) => (
+        <PronSection key={section.filter} glyph={section.glyph} title={section.title} items={section.items} />
+      ))}
 
       {/* Empty state */}
       {totalResults === 0 && (
