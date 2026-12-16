@@ -138,13 +138,13 @@ export default function NPCsManagementPage() {
     return npcs.findIndex(n => n.id === selectedNpc.id);
   }, [reviewMode, selectedNpc, npcs]);
 
-  const getNextUnreviewed = (afterId: string | null): NPC | null => {
+  const getNextUnreviewed = (afterId: string | null, done: Set<string> = doneIds): NPC | null => {
     if (npcs.length === 0) return null;
     const startIdx = afterId ? Math.max(0, npcs.findIndex(n => n.id === afterId) + 1) : 0;
     for (let i = 0; i < npcs.length; i++) {
       const idx = (startIdx + i) % npcs.length;
       const candidate = npcs[idx];
-      if (!doneIds.has(candidate.id)) return candidate;
+      if (!done.has(candidate.id)) return candidate;
     }
     return null; // all done
   };
@@ -184,7 +184,7 @@ export default function NPCsManagementPage() {
     const nextDone = new Set(doneIds);
     nextDone.add(selectedNpc.id);
     setDoneIds(nextDone);
-    const next = getNextUnreviewed(selectedNpc.id);
+    const next = getNextUnreviewed(selectedNpc.id, nextDone);
     if (next) {
       handleEdit(next);
       setCursorId(next.id);
