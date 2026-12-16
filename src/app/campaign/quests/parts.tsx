@@ -10,7 +10,7 @@ import { getRecapsForQuest } from "@/utils/entityTags";
 import ErrorBlock from "@/components/ErrorBlock";
 import Link from "next/link";
 import { QUEST_STATUS_OPTIONS } from "@/utils/questStatus";
-import type { Dispatch,RefObject,SetStateAction } from "react";
+import type { Dispatch,SetStateAction } from "react";
 
 const DEPTH_INDENT = ["", "ml-8", "ml-16"];
 
@@ -122,9 +122,9 @@ export function NewQuestForm({ isCreating, newQuestName, setNewQuestName, setCre
   );
 }
 
-export function QuestCard({ quest, questRefs, depth, isActive, tone, isClosed, notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, isDM, canEditNote, handleStartEditNote, handleDeleteNote, recapsData, userId, editingNote, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
+export function QuestCard({ quest, registerQuest, depth, isActive, tone, isClosed, notes, editingNoteId, editingNoteContent, setEditingNoteContent, setEditingNoteId, handleSaveEditNote, isDM, canEditNote, handleStartEditNote, handleDeleteNote, recapsData, userId, editingNote, newNoteContent, setNewNoteContent, setEditingNote, handleAddNote }: {
   quest: Quest;
-  questRefs: RefObject<Record<string, HTMLElement | null>>;
+  registerQuest: (key: string, el: HTMLElement | null) => void;
   depth: number;
   isActive: boolean;
   tone: { chip: string; word: string; rail: string; railClass: string; glow: boolean; };
@@ -150,7 +150,7 @@ export function QuestCard({ quest, questRefs, depth, isActive, tone, isClosed, n
   return (
     <section
       key={quest.id}
-      ref={(el) => { questRefs.current[quest.id] = el; }}
+      ref={(el) => { registerQuest(quest.id, el); }}
       data-quest-depth={depth}
       className={`grim-tome${isActive ? " is-bordered" : ""} p-0 overflow-hidden flex scroll-mt-6 ${DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)]}`}
     >

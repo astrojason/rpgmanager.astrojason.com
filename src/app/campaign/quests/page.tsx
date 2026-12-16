@@ -39,6 +39,7 @@ export default function QuestsPage() {
   const [activeFilter, setActiveFilter] = useState("active");
   const [activeQuest, setActiveQuest] = useState<string | null>(null);
   const questRefs = useRef<Record<string, HTMLElement | null>>({});
+  const registerQuest = (key: string, el: HTMLElement | null) => { questRefs.current[key] = el; };
   const searchParams = useSearchParams();
   const [editingNote, setEditingNote] = useState<string | null>(null);
   const [newNoteContent, setNewNoteContent] = useState("");
@@ -250,7 +251,7 @@ export default function QuestsPage() {
 
             const isActive = activeQuest === quest.id;
             return (
-              <QuestCard key={quest.id} quest={quest} questRefs={questRefs} depth={depth} isActive={isActive} tone={tone} isClosed={isClosed} notes={notes} editingNoteId={editingNoteId} editingNoteContent={editingNoteContent} setEditingNoteContent={setEditingNoteContent} setEditingNoteId={setEditingNoteId} handleSaveEditNote={handleSaveEditNote} isDM={isDM} canEditNote={canEditNote} handleStartEditNote={handleStartEditNote} handleDeleteNote={handleDeleteNote} recapsData={recapsData} userId={userId} editingNote={editingNote} newNoteContent={newNoteContent} setNewNoteContent={setNewNoteContent} setEditingNote={setEditingNote} handleAddNote={handleAddNote} />
+              <QuestCard key={quest.id} quest={quest} registerQuest={registerQuest} depth={depth} isActive={isActive} tone={tone} isClosed={isClosed} notes={notes} editingNoteId={editingNoteId} editingNoteContent={editingNoteContent} setEditingNoteContent={setEditingNoteContent} setEditingNoteId={setEditingNoteId} handleSaveEditNote={handleSaveEditNote} isDM={isDM} canEditNote={canEditNote} handleStartEditNote={handleStartEditNote} handleDeleteNote={handleDeleteNote} recapsData={recapsData} userId={userId} editingNote={editingNote} newNoteContent={newNoteContent} setNewNoteContent={setNewNoteContent} setEditingNote={setEditingNote} handleAddNote={handleAddNote} />
             );
           })
         )}

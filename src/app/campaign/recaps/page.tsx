@@ -18,6 +18,7 @@ export default function RecapsPage() {
   const [search, setSearch] = useState("");
   const [activeRecap, setActiveRecap] = useState<string | null>(null);
   const recapRefs = useRef<Record<string, HTMLElement | null>>({});
+  const registerRecap = (key: string, el: HTMLElement | null) => { recapRefs.current[key] = el; };
   const searchParams = useSearchParams();
   const isAdmin = useIsAdmin();
   const [user, setUser] = useState<User | null>(null);
@@ -191,7 +192,7 @@ export default function RecapsPage() {
               const isActive = activeRecap === recapKey;
 
               return (
-                <RecapEntry key={recap.date} recap={recap} recapRefs={recapRefs} recapKey={recapKey} isActive={isActive} sessionNo={sessionNo} editingRecapId={editingRecapId} editingRecap={editingRecap} setEditingRecap={setEditingRecap} canEditRecap={canEditRecap} setEditingRecapId={setEditingRecapId} handleSaveEditRecap={handleSaveEditRecap} handleStartEditRecap={handleStartEditRecap} entities={entities} isAdmin={isAdmin} handleUpdateRecapNotes={handleUpdateRecapNotes} user={user} />
+                <RecapEntry key={recap.date} recap={recap} registerRecap={registerRecap} recapKey={recapKey} isActive={isActive} sessionNo={sessionNo} editingRecapId={editingRecapId} editingRecap={editingRecap} setEditingRecap={setEditingRecap} canEditRecap={canEditRecap} setEditingRecapId={setEditingRecapId} handleSaveEditRecap={handleSaveEditRecap} handleStartEditRecap={handleStartEditRecap} entities={entities} isAdmin={isAdmin} handleUpdateRecapNotes={handleUpdateRecapNotes} user={user} />
               );
             })
           )}

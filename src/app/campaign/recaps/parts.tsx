@@ -7,7 +7,7 @@ import { RecapTaggedChips,RecapTagPicker } from "@/components/campaign/RecapTags
 import { UserNote } from "@/types/interfaces";
 import { renderMarkdownWithLinks } from "@/utils/markdown";
 import MarkdownEditor from "@/components/MarkdownEditor";
-import type { Dispatch,RefObject,SetStateAction } from "react";
+import type { Dispatch,SetStateAction } from "react";
 
 export function SearchAndSort({ search, setSearch, setSortOrder, sortOrder, user, setShowAddForm, showAddForm }: {
   search: string;
@@ -107,9 +107,9 @@ export function NewRecapForm({ showAddForm, newRecap, setNewRecap, entities, isA
   );
 }
 
-export function RecapEntry({ recap, recapRefs, recapKey, isActive, sessionNo, editingRecapId, editingRecap, setEditingRecap, canEditRecap, setEditingRecapId, handleSaveEditRecap, handleStartEditRecap, entities, isAdmin, handleUpdateRecapNotes, user }: {
+export function RecapEntry({ recap, registerRecap, recapKey, isActive, sessionNo, editingRecapId, editingRecap, setEditingRecap, canEditRecap, setEditingRecapId, handleSaveEditRecap, handleStartEditRecap, entities, isAdmin, handleUpdateRecapNotes, user }: {
   recap: Recap;
-  recapRefs: RefObject<Record<string, HTMLElement | null>>;
+  registerRecap: (key: string, el: HTMLElement | null) => void;
   recapKey: string;
   isActive: boolean;
   sessionNo: number;
@@ -128,7 +128,7 @@ export function RecapEntry({ recap, recapRefs, recapKey, isActive, sessionNo, ed
   return (
     <article
       key={recap.date}
-      ref={(el) => { recapRefs.current[recapKey] = el; }}
+      ref={(el) => { registerRecap(recapKey, el); }}
       className={`grim-tome${isActive ? " is-bordered" : ""} scroll-mt-6`}
       id={`recap-${recap.date}`}
     >
