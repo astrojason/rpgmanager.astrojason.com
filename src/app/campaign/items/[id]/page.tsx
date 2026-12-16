@@ -1,82 +1,35 @@
 "use client";
 
-import { useState,useMemo } from "react";
-import { useParams,useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { usePageTracking } from "@/utils/referrerTracking";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { useIsDM } from "@/utils/role";
-import { Item,NPC,PC,SessionRecap,UserNote } from "@/types/interfaces";
 import { renderMarkdownWithLinks } from "@/utils/markdown";
-import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
+import ErrorBlock from "@/components/ErrorBlock";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useEffectiveUserId } from "@/lib/useEffectiveUserId";
-import { authFetch } from "@/utils/authFetch";
-import { EntityItem,Appearances,PartyNotes,MasterNotes,AssociatedPlaces,CarriedBy,AssociatedSouls,Hero,TopBar,EditItemModal } from "./parts";
+import { Appearances, PartyNotes, MasterNotes, AssociatedPlaces, CarriedBy, AssociatedSouls, Hero, TopBar, EditItemModal } from "./parts";
 import { useDmMode } from "@/hooks/useDmMode";
-import { useRecordActions, useRecords } from "@/hooks/useRecords";
+import { useRecordEditor } from "@/hooks/useRecordEditor";
+import { useItemDetail } from "./useItemDetail";
 
 export default function ItemDetailPage() {
   const params = useParams();
   const id = Array.isArray(params.id) ? params.id[0] : String(params.id ?? "");
   const router = useRouter();
 
-  const [error, setError] = useState<string>("");
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void | Promise<void> } | null>(null);
-  const [showEditForm, setShowEditForm] = useState(false);
-  const [editingItem, setEditingItem] = useState<Partial<Item>>({});
-
   const userId = useEffectiveUserId();
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
   const [dmMode, setDmMode] = useDmMode(isDM || isAdmin);
-  const actions = useRecordActions("/api/data/items", setError);
 
   usePageTracking();
 
-  const { data: allItems = [], isPending: loading } = useRecords<Item>("/api/data/items");
-  const { data: recaps = [] } = useRecords<SessionRecap>("/api/data/session-recaps");
-  const { data: npcs = [] } = useRecords<NPC>("/api/data/npcs");
-  const { data: pcs = [] } = useRecords<PC>("/api/data/pcs");
-  const { data: rawLocs = [] } = useRecords<{ id: string; name: string; locations?: { id: string; name: string }[] }>("/api/data/locations");
-
-  const item = useMemo(() => allItems.find(it => String(it.id) === id) ?? null, [allItems, id]);
-  const notFound = !loading && !item;
-  const locations = useMemo(() => {
-    const flat: EntityItem[] = [];
-    for (const loc of rawLocs) {
-      flat.push({ id: String(loc.id), name: loc.name });
-      for (const sub of loc.locations ?? []) flat.push({ id: String(sub.id), name: `${loc.name} · ${sub.name}` });
-    }
-    return flat;
-  }, [rawLocs]);
-
-  const handleSave = async (data: Partial<Item>) => {
-    if (!(await actions.save(data))) return;
-    setShowEditForm(false);
-    setEditingItem({});
-  };
-
-  const handleDelete = () => {
-    if (!item) return;
-    setConfirmState({
-      message: "Are you sure you want to delete this item?",
-      onConfirm: async () => {
-        if (await actions.remove(item.id)) router.push("/campaign/items");
-        else setConfirmState(null);
-      },
-    });
-  };
-
-  const handleUpdateNotes = async (notes: UserNote[]) => {
-    if (!item) return;
-    await actions.saveNotes(item.id, notes);
-  };
-
-  const startEditing = () => {
-    if (!item) return;
-    setEditingItem({ ...item });
-    setShowEditForm(true);
-  };
+  const { item, loading, notFound, locations, linkedRecaps, linkedNpcs, linkedPcs, linkedLocations, availableNpcs, availablePcs, linkEntities } = useItemDetail(id, isAdmin || isDM);
+  const {
+    error, setError, showEditForm, setShowEditForm, editing: editingItem, setEditing: setEditingItem,
+    startEditing, save: handleSave, askDelete: handleDelete, saveNotes: handleUpdateNotes, confirmState, closeConfirm,
+  } = useRecordEditor({ url: "/api/data/items", listPath: "/campaign/items", noun: "item", record: item });
 
   if (loading) {
     return (
@@ -100,21 +53,6 @@ export default function ItemDetailPage() {
       </div>
     );
   }
-
-  // Backlinks
-  const linkedRecaps = recaps.filter(r => (r.tagged_items ?? []).includes(id));
-  const linkedNpcs = npcs.filter(n => (item.tagged_npcs ?? []).includes(String(n.id)) && (!n.hidden || isAdmin || isDM));
-  const linkedPcs = pcs.filter(p => (item.tagged_pcs ?? []).includes(String(p.id)));
-  const linkedLocations = locations.filter(l => (item.tagged_locations ?? []).includes(l.id));
-
-  const availableNpcs: EntityItem[] = npcs.map(n => ({ id: String(n.id), name: n.name || n.aka || String(n.id) }));
-  const availablePcs: EntityItem[] = pcs.map(p => ({ id: String(p.id), name: p.name }));
-
-  const linkEntities = [
-    ...availableNpcs.map(n => ({ id: n.id, name: n.name, type: 'npc' as const, url: `/campaign/npcs/${n.id}` })),
-    ...availablePcs.map(p => ({ id: p.id, name: p.name, type: 'pc' as const, url: `/campaign/pcs/${p.id}` })),
-    ...locations.map(l => ({ id: l.id, name: l.name, type: 'location' as const, url: `/campaign/locations/${l.id}` })),
-  ];
 
   return (
     <>
@@ -185,7 +123,7 @@ export default function ItemDetailPage() {
         <ConfirmModal
           message={confirmState.message}
           onConfirm={confirmState.onConfirm}
-          onCancel={() => setConfirmState(null)}
+          onCancel={closeConfirm}
         />
       )}
     </>
