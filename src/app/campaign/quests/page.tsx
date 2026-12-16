@@ -1,198 +1,34 @@
 "use client";
 
-import { useState,useEffect,useRef } from "react";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useEffectiveUserId } from '@/lib/useEffectiveUserId';
-import { Quest,SessionRecap,UserNote } from "@/types/interfaces";
 import { useIsAdmin } from "@/utils/adminCheck";
 import { useIsDM } from "@/utils/role";
 import { normalizeQuestNotes } from '@/utils/questUtils';
-import { authFetch } from "@/utils/authFetch";
-import ErrorBlock,{ toErrorMessage } from "@/components/ErrorBlock";
-import { assertOk } from "@/utils/httpError";
+import ErrorBlock from "@/components/ErrorBlock";
 import { isQuestEnded } from "@/utils/questStatus";
 import { orderQuestsByHierarchy } from "@/utils/questHierarchy";
 import { getTone,QuestCard,NewQuestForm,SearchAndFilter } from "./parts";
-import { useDeepLink } from "@/hooks/useDeepLink";
+import { useNewQuest } from "./useNewQuest";
+import { useQuestList } from "./useQuestList";
+import { useQuestNotes } from "./useQuestNotes";
 
 export default function QuestsPage() {
-  const [searchTerm, setSearchTerm] = useState("");
   const userId = useEffectiveUserId();
-  const queryClient = useQueryClient();
-  const { data: questsData = [], isPending: loading } = useQuery<Quest[]>({
-    queryKey: ['/api/data/quests'],
-    queryFn: async () => {
-      const res = await authFetch('/api/data/quests');
-      if (!res.ok) throw new Error('Failed to load quests');
-      return res.json();
-    },
-  });
-  const { data: recapsData = [] } = useQuery<SessionRecap[]>({
-    queryKey: ['/api/data/session-recaps'],
-    queryFn: async () => {
-      const res = await authFetch('/api/data/session-recaps');
-      if (!res.ok) throw new Error('Failed to load recaps');
-      return res.json();
-    },
-  });
-
-  const [activeFilter, setActiveFilter] = useState("active");
-  const [activeQuest, setActiveQuest] = useState<string | null>(null);
-  const questRefs = useRef<Record<string, HTMLElement | null>>({});
-  const registerQuest = (key: string, el: HTMLElement | null) => { questRefs.current[key] = el; };
-  const searchParams = useSearchParams();
-  const [editingNote, setEditingNote] = useState<string | null>(null);
-  const [newNoteContent, setNewNoteContent] = useState("");
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editingNoteContent, setEditingNoteContent] = useState("");
   const isAdmin = useIsAdmin();
   const isDM = useIsDM();
-
-  // Quest creation state
-  const [isCreating, setIsCreating] = useState(false);
-  const [newQuestName, setNewQuestName] = useState("");
-  const [newQuestStatus, setNewQuestStatus] = useState("active");
-  const [createError, setCreateError] = useState("");
-  const [noteError, setNoteError] = useState<string | null>(null);
-
-  const linked = useDeepLink(searchParams, "quest", questsData.length > 0, (questId) => {
-    const quest = questsData.find(q => q.id === questId);
-    // If the quest is not visible under the current filter, switch to "all"
-    if (quest && activeFilter !== "all" && quest.status !== activeFilter) setActiveFilter("all");
-    setActiveQuest(questId);
-  });
-
-  useEffect(() => {
-    if (!linked) return;
-    const timer = setTimeout(() => {
-      questRefs.current[linked.id]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 50);
-    return () => clearTimeout(timer);
-  }, [linked]);
-
-  const filteredQuests = questsData.filter((quest) => {
-    const matchesSearch =
-      !searchTerm.trim() ||
-      quest.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      normalizeQuestNotes(quest).some((note) =>
-        note.content.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    const matchesFilter =
-      activeFilter === "all" || quest.status === activeFilter;
-    return matchesSearch && matchesFilter;
-  });
-
-  const countFor = (filterId: string) => {
-    if (filterId === "all") return questsData.length;
-    return questsData.filter(q => q.status === filterId).length;
-  };
-
-  const handleCreateQuest = async () => {
-    if (!newQuestName.trim()) {
-      setCreateError("An errand must have a name.");
-      return;
-    }
-    setCreateError("");
-    try {
-      const payload = { id: `quest-${Date.now()}`, name: newQuestName.trim(), status: newQuestStatus, notes: [] };
-      const response = await authFetch('/api/data/quests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      await assertOk(response, 'Create quest');
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/quests'] });
-      setIsCreating(false);
-      setNewQuestName("");
-      setNewQuestStatus("active");
-    } catch (error) {
-      setCreateError(toErrorMessage(error));
-    }
-  };
-
-  const handleCancelCreate = () => {
-    setIsCreating(false);
-    setNewQuestName("");
-    setNewQuestStatus("active");
-    setCreateError("");
-  };
-
-  const handleAddNote = async (questId: string) => {
-    if (!questId || !newNoteContent.trim() || !userId) return;
-    try {
-      const quest = questsData.find(q => q.id === questId);
-      if (!quest) throw new Error('Quest not found');
-      const newUserNote: UserNote = {
-        id: `note-${Date.now()}`,
-        content: newNoteContent.trim(),
-        timestamp: new Date().toISOString(),
-        author: userId,
-      };
-      const normalizedNotes = normalizeQuestNotes(quest);
-      const updatedQuest = { ...quest, notes: [...normalizedNotes, newUserNote] as UserNote[] };
-      const response = await authFetch('/api/data/quests', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedQuest),
-      });
-      if (!response.ok) throw new Error('Failed to save note');
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/quests'] });
-      setNewNoteContent("");
-      setEditingNote(null);
-    } catch (e) {
-      setNoteError(toErrorMessage(e));
-    }
-  };
-
-  const canEditNote = (note: UserNote) => !!userId && (isAdmin || userId === note.author);
-
-  const handleStartEditNote = (note: UserNote) => {
-    if (!canEditNote(note)) return;
-    setEditingNoteId(note.id);
-    setEditingNoteContent(note.content);
-  };
-
-  const handleSaveEditNote = async (questId: string, noteId: string) => {
-    if (!userId) return;
-    try {
-      const quest = questsData.find((q) => q.id === questId);
-      if (!quest) throw new Error('Quest not found');
-      const notes = normalizeQuestNotes(quest).map((n) =>
-        n.id === noteId ? { ...n, content: editingNoteContent, timestamp: new Date().toISOString(), author: userId } : n
-      );
-      const updatedQuest = { ...quest, notes };
-      const response = await authFetch('/api/data/quests', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedQuest),
-      });
-      if (!response.ok) throw new Error('Failed to update note');
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/quests'] });
-      setEditingNoteId(null);
-      setEditingNoteContent("");
-    } catch (e) {
-      setNoteError(toErrorMessage(e));
-    }
-  };
-
-  const handleDeleteNote = async (questId: string, noteId: string) => {
-    try {
-      const quest = questsData.find((q) => q.id === questId);
-      if (!quest) throw new Error('Quest not found');
-      const notes = normalizeQuestNotes(quest).filter((n) => n.id !== noteId);
-      const updatedQuest = { ...quest, notes };
-      const response = await authFetch('/api/data/quests', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedQuest),
-      });
-      if (!response.ok) throw new Error('Failed to delete note');
-      await queryClient.invalidateQueries({ queryKey: ['/api/data/quests'] });
-    } catch (e) {
-      setNoteError(toErrorMessage(e));
-    }
-  };
+  const {
+    questsData, recapsData, loading, searchTerm, setSearchTerm, activeFilter, setActiveFilter,
+    activeQuest, registerQuest, filteredQuests, countFor,
+  } = useQuestList();
+  const {
+    isCreating, setIsCreating, newQuestName, setNewQuestName, newQuestStatus, setNewQuestStatus,
+    createError, setCreateError, handleCreateQuest, handleCancelCreate,
+  } = useNewQuest();
+  const {
+    editingNote, setEditingNote, newNoteContent, setNewNoteContent, editingNoteId, setEditingNoteId,
+    editingNoteContent, setEditingNoteContent, noteError, setNoteError,
+    handleAddNote, canEditNote, handleStartEditNote, handleSaveEditNote, handleDeleteNote,
+  } = useQuestNotes(questsData, userId, isAdmin);
 
   if (loading) {
     return (
