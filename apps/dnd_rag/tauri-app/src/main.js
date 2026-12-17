@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { marked } from 'marked';
+import { renderVaultMarkdown } from './obsidian.js';
+import { renderVaultTree } from './vaultTree.js';
 import chevronLeftSvg from 'heroicons/24/outline/chevron-left.svg?raw';
 import chevronRightSvg from 'heroicons/24/outline/chevron-right.svg?raw';
 import userGroupSvg from 'heroicons/24/outline/user-group.svg?raw';
@@ -1472,10 +1474,11 @@ let _threads = [];
 let _pcNames = [];
 let _pcNamesLoaded = false;
 
-// ── Plot Threads.md ─────────────────────────────────────────────────────
+// ── Oracle Threads.md ────────────────────────────────────────────────────
 // The server can't see the vault, so the app reads the note fresh for every change and sends its text.
 const THREADS_DIR  = `${VAULT_PATH}/03 Story`;
-const THREADS_NAME = 'Plot Threads.md';
+// Not 'Plot Threads.md': the vault keeps its own Dataview quest index under that name.
+const THREADS_NAME = 'Oracle Threads.md';
 
 async function readThreadsNote() {
   const entries = await invoke('read_dir', { path: THREADS_DIR });
@@ -1756,7 +1759,7 @@ async function loadSessionTab() {
 
   if (playerRecap) {
     playerNameEl.textContent = playerRecap.name;
-    playerContentEl.innerHTML = marked.parse(playerRecap.content);
+    playerContentEl.innerHTML = renderVaultMarkdown(playerRecap.content);
   } else {
     playerNameEl.textContent  = 'Not found';
     playerContentEl.textContent = 'No player recap found in 03 Story/Sessions/Recap - Player.';
@@ -1764,7 +1767,7 @@ async function loadSessionTab() {
 
   if (dmRecap) {
     dmNameEl.textContent    = dmRecap.name;
-    dmContentEl.innerHTML   = marked.parse(dmRecap.content);
+    dmContentEl.innerHTML   = renderVaultMarkdown(dmRecap.content);
   } else {
     dmNameEl.textContent    = 'Not found';
     dmContentEl.textContent = 'No DM recap found in 03 Story/Sessions/Recap - DM - Element Tables.';
@@ -1953,16 +1956,9 @@ function _renderVaultFileList(files) {
     list.innerHTML = '<div class="vault-placeholder">No files found.</div>';
     return;
   }
-  list.innerHTML = files.map(f => {
-    const badge = f.blank
-      ? '<span class="vault-badge vault-badge-blank">blank</span>'
-      : f.stub ? '<span class="vault-badge vault-badge-stub">stub</span>' : '';
-    const folder = f.rel_path.split('/').slice(0, -1).join(' / ');
-    return `<div class="vault-file-item" data-path="${escapeHtml(f.path)}">
-      <div class="vault-file-name">${escapeHtml(f.name)}${badge}</div>
-      ${folder ? `<div class="vault-file-folder">${escapeHtml(folder)}</div>` : ''}
-    </div>`;
-  }).join('');
+  // Folders stay collapsed on the full list; searching or filtering opens them so the matches show.
+  const narrowed = _vaultSearchQuery.trim() !== '' || _vaultFilter !== 'all';
+  list.innerHTML = renderVaultTree(files, { open: narrowed });
 }
 
 function _highlightVaultSuggestion(path) {
@@ -1970,6 +1966,7 @@ function _highlightVaultSuggestion(path) {
     item.classList.toggle('vault-file-suggested', item.dataset.path === path);
   });
   const suggested = document.querySelector('.vault-file-suggested');
+  if (suggested) for (let d = suggested.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
   if (suggested) suggested.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -2648,7 +2645,7 @@ async function _loadVaultContent(key, filePath) {
     const fm     = _parseFm(raw);
     const fmHtml = fm ? _renderFrontmatter(fm.front) : '';
     const body   = (fm ? fm.body : raw).slice(0, 4000);
-    const html   = fmHtml + marked.parse(body);
+    const html   = fmHtml + renderVaultMarkdown(body);
     _linksVaultContentCache[key] = html;
     _updateVaultEl(key, html);
   } catch (err) {

@@ -13,6 +13,7 @@ const routes = {
   '/changelog': () => json({ version: '9.9.9', entries: [] }),
   '/suggest': () => json({ questions: ['Who is Bob?'] }),
 };
+const threadRequests = [];
 
 const toastText = () => [...document.querySelectorAll('.toast')].map(t => t.textContent).join('\n');
 const click = el => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -20,11 +21,16 @@ const click = el => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 beforeAll(async () => {
   vi.stubEnv('VITE_TURSO_TOKEN', 'test-token');
   vi.stubGlobal('fetch', async (url, options) => {
+    if (url.endsWith('/threads/parse')) {
+      threadRequests.push(JSON.parse(options.body));
+      return json({ threads: [], markdown: null });
+    }
     if (url.includes('turso')) return turso(JSON.parse(options.body).requests[0].stmt);
     return routes[new URL(url).pathname]();
   });
   const dir = (path, ...names) => names.map(n => ({ name: n, path: `${path}/${n}`, is_dir: !n.endsWith('.md') }));
   invoke.mockImplementation(async (command, { path }) => {
+    if (command === 'read_dir' && path === `${VAULT}/03 Story`) return dir(path, 'Plot Threads.md');
     if (command === 'read_dir' && path === VAULT) return dir(VAULT, 'Locked.md', 'Fine.md');
     if (command === 'read_text_file' && path.endsWith('Locked.md')) throw 'Resource deadlock avoided (os error 11)';
     if (command === 'read_text_file') return 'text';
@@ -44,6 +50,13 @@ describe('desktop app', () => {
     click(document.querySelector('[data-tab="vault"]'));
     await vi.waitFor(() => expect(toastText()).toContain('Locked.md: Resource deadlock avoided'));
     expect(document.getElementById('vault-file-list').textContent).toContain('Fine');
+  });
+
+  it("keeps threads in its own note, never the vault's Plot Threads.md quest index", async () => {
+    click(document.querySelector('[data-tab="threads"]'));
+    await vi.waitFor(() => expect(threadRequests).toHaveLength(1));
+    expect(threadRequests[0].content).toBe('');
+    expect(invoke).not.toHaveBeenCalledWith('read_text_file', { path: `${VAULT}/03 Story/Plot Threads.md` });
   });
 
   it('asks before deleting a record, and shows why a delete failed', async () => {
