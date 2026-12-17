@@ -34,3 +34,20 @@ describe('package.json dependencies', () => {
     expect([...missing]).toEqual([]);
   });
 });
+
+describe('Node version', () => {
+  // Vercel runs functions on the version declared here. A Node that cannot require() an ES module
+  // fails every route that loads firebase-admin (jwks-rsa -> jose), so the declared range must
+  // satisfy what the installed packages ask for.
+  it('is declared, and satisfies the engines of firebase-admin and jwks-rsa', async () => {
+    const { createRequire } = await import('module');
+    const semver = createRequire(import.meta.url)('semver');
+    const declared = (pkg as { engines?: { node?: string } }).engines?.node;
+    expect(declared, 'package.json needs engines.node').toBeTruthy();
+    const lowest = semver.minVersion(declared)!;
+    for (const name of ['firebase-admin', 'jwks-rsa']) {
+      const { engines } = JSON.parse(readFileSync(join(process.cwd(), 'node_modules', name, 'package.json'), 'utf8'));
+      expect(semver.satisfies(lowest, engines.node), `${name} needs node ${engines.node}, got ${declared}`).toBe(true);
+    }
+  });
+});
