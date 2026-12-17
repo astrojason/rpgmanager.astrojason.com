@@ -3,9 +3,8 @@ node_modules/
 dist/
 .vite/
 
-# Rust / Cargo
+# Rust / Cargo (Cargo.lock is committed: this is an app, and a fresh resolve needs a newer rustc)
 target/
-Cargo.lock
 
 # Tauri generated files
 src-tauri/gen/
