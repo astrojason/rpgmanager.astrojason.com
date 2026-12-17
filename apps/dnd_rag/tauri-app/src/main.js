@@ -1474,10 +1474,11 @@ let _threads = [];
 let _pcNames = [];
 let _pcNamesLoaded = false;
 
-// ── Plot Threads.md ─────────────────────────────────────────────────────
+// ── Oracle Threads.md ────────────────────────────────────────────────────
 // The server can't see the vault, so the app reads the note fresh for every change and sends its text.
 const THREADS_DIR  = `${VAULT_PATH}/03 Story`;
-const THREADS_NAME = 'Plot Threads.md';
+// Not 'Plot Threads.md': the vault keeps its own Dataview quest index under that name.
+const THREADS_NAME = 'Oracle Threads.md';
 
 async function readThreadsNote() {
   const entries = await invoke('read_dir', { path: THREADS_DIR });

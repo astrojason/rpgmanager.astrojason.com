@@ -892,19 +892,19 @@ def _parse_threads_file(content: str) -> list:
     try:
         data = yaml.safe_load(match[1]) if match else None
     except yaml.YAMLError as exc:
-        raise HTTPException(422, f"Plot Threads.md has invalid frontmatter, so it was left alone: {exc}") from exc
+        raise HTTPException(422, f"The threads note has invalid frontmatter, so it was left alone: {exc}") from exc
     threads = data.get("threads") if isinstance(data, dict) else None
     if not isinstance(threads, list) or not all(isinstance(t, dict) for t in threads):
         raise HTTPException(
             422,
-            "Plot Threads.md was not written by this app (its frontmatter has no 'threads' list), "
+            "The threads note was not written by this app (its frontmatter has no 'threads' list), "
             "so it was left alone.",
         )
     return threads
 
 
 def _build_threads_markdown(threads: list) -> str:
-    """Build the full Plot Threads.md content from a list of thread dicts."""
+    """Build the full threads note (Oracle Threads.md) content from a list of thread dicts."""
     import yaml
     data = {"threads": threads}
     front = yaml.dump(data, allow_unicode=True, sort_keys=False, default_flow_style=False)

@@ -11,7 +11,7 @@ import server  # noqa: E402
 
 client = TestClient(server.app)  # not entered, so startup never loads the index
 
-# What Plot Threads.md looks like when the DM maintains it by hand instead of through the app.
+# What the threads note looks like when the DM maintains it by hand instead of through the app.
 QUEST_INDEX = '---\ntype: Quest Index\n---\n# Plot Threads\n\n```dataview\nTABLE giver FROM "03 Story/Quests"\n```\n'
 
 
@@ -41,7 +41,7 @@ def test_a_note_the_app_did_not_write_is_never_replaced(content):
         client.patch("/threads/status", json={"content": content, "id": "x", "status": "active"}),
     ):
         assert res.status_code == 422
-        assert "Plot Threads.md" in res.json()["detail"] and "markdown" not in res.json()
+        assert "threads note" in res.json()["detail"] and "markdown" not in res.json()
 
 
 def test_older_app_versions_that_send_no_note_text_are_refused():
