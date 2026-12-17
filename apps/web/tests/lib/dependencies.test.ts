@@ -34,3 +34,14 @@ describe('package.json dependencies', () => {
     expect([...missing]).toEqual([]);
   });
 });
+
+describe('firebase-admin on Vercel', () => {
+  // firebase-admin/auth -> jwks-rsa does require('jose'). Vercel's functions threw ERR_REQUIRE_ESM
+  // for ESM-only jose 6 (firebase-admin 14), on Node 22 and 24 alike, so every authenticated API
+  // route returned 500. Deployments with jose 4 (firebase-admin 12) were fine.
+  it('resolves a jose that can be require()d', () => {
+    const jose = JSON.parse(readFileSync(join(process.cwd(), 'node_modules', 'jose', 'package.json'), 'utf8'));
+    const entry = JSON.stringify(jose.exports?.['.'] ?? jose.main);
+    expect(jose.type === 'module' && !/"require"/.test(entry), `jose ${jose.version} is ES-module-only`).toBe(false);
+  });
+});
