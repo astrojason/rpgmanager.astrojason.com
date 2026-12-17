@@ -2272,3 +2272,36 @@ details[open] .recap-summary::before { transform: rotate(90deg); }
   min-height: 0;
 }
 .links-vault-edit-textarea:focus { border-color: var(--gold-mid); }
+
+/* ── Vault folder tree ───────────────────────────────────────────────── */
+.vault-folder > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold-mid);
+  border-bottom: 1px solid var(--border-subtle);
+  list-style: none;
+}
+.vault-folder > summary::-webkit-details-marker { display: none; }
+.vault-folder > summary::before { content: '▸'; margin-right: 6px; transition: transform 0.1s; }
+.vault-folder[open] > summary::before { transform: rotate(90deg); display: inline-block; }
+.vault-folder > summary:hover { background: var(--bg-surface); }
+.vault-folder-name { flex: 1; }
+.vault-folder-count { font-size: 11px; font-weight: 400; color: var(--text-dim); }
+.vault-folder-body { margin-left: 14px; border-left: 1px solid var(--border-subtle); }
+
+/* Obsidian syntax in rendered notes */
+.wikilink { color: var(--gold-mid); }
+.md-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 0.85em;
+  color: var(--text-dim);
+  background: rgba(128, 128, 128, 0.15);
+}
