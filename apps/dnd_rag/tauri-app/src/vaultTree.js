@@ -33,7 +33,7 @@ function fileHtml(f) {
 
 function nodeHtml(n, open) {
   return n.children.map(c =>
-    `<details class="vault-folder"${open ? ' open' : ''}><summary class="vault-folder-name">${escapeHtml(c.name)}<span class="vault-folder-count">${c.count}</span></summary><div class="vault-folder-body">${nodeHtml(c, open)}</div></details>`
+    `<details class="vault-folder"${open ? ' open' : ''}><summary><span class="vault-folder-name">${escapeHtml(c.name)}</span><span class="vault-folder-count">${c.count}</span></summary><div class="vault-folder-body">${nodeHtml(c, open)}</div></details>`
   ).join('') + n.files.map(fileHtml).join('');
 }
 

@@ -2277,7 +2277,6 @@ details[open] .recap-summary::before { transform: rotate(90deg); }
 .vault-folder > summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 7px 10px;
   cursor: pointer;
@@ -2291,7 +2290,7 @@ details[open] .recap-summary::before { transform: rotate(90deg); }
 .vault-folder > summary::before { content: '▸'; margin-right: 6px; transition: transform 0.1s; }
 .vault-folder[open] > summary::before { transform: rotate(90deg); display: inline-block; }
 .vault-folder > summary:hover { background: var(--bg-surface); }
-.vault-folder-name { flex: 1; }
+.vault-folder-name { flex: 1; text-align: left; }
 .vault-folder-count { font-size: 11px; font-weight: 400; color: var(--text-dim); }
 .vault-folder-body { margin-left: 14px; border-left: 1px solid var(--border-subtle); }
 

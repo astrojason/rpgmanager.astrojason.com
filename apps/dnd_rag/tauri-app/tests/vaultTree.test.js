@@ -32,6 +32,11 @@ describe('renderVaultTree', () => {
     expect(d.querySelector('[data-path="/v/04 Characters/NPCs/Vance.md"] .vault-badge-blank')).not.toBeNull();
   });
 
+  it('puts each folder name in its own span so it can be left-aligned next to the arrow', () => {
+    const d = render({ open: false });
+    expect([...d.querySelectorAll(':scope > details > summary > .vault-folder-name')].map(e => e.textContent)).toEqual(['03 Story', '04 Characters']);
+  });
+
   it('opens every folder when asked (search / filter active)', () => {
     const d = render({ open: true });
     expect(d.querySelectorAll('details:not([open])')).toHaveLength(0);
