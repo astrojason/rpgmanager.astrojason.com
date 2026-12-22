@@ -5,11 +5,11 @@
     "lint": "exit 0",
     "build": "tsc",
     "build:watch": "tsc --watch",
-    "serve": "npm run build && firebase emulators:start --only functions",
-    "shell": "npm run build && firebase functions:shell",
+    "serve": "npm run build && firebase emulators:start --only functions --project rpg-manager-88d4d",
+    "shell": "npm run build && firebase functions:shell --project rpg-manager-88d4d",
     "start": "npm run shell",
-    "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "deploy": "firebase deploy --only functions --project rpg-manager-88d4d",
+    "logs": "firebase functions:log --project rpg-manager-88d4d"
   },
   "engines": {
     "node": "22"
