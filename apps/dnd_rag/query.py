@@ -13,7 +13,7 @@ from config import *
 # Configure LLM
 print("Configuring OpenAI...")
 Settings.llm = OpenAI(
-    model="gpt-4o-mini",
+    model="gpt-6-luna",
     api_key=OPENAI_API_KEY
 )
 

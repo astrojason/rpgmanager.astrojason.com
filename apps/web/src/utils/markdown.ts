@@ -5,7 +5,12 @@ import type { AutoLinkEntity } from "@/utils/markdownLinking";
 export type { AutoLinkEntity };
 
 export function renderMarkdown(markdown: string): string {
-  return marked.parse(markdown, { breaks: true, gfm: true }) as string;
+  try {
+    return marked.parse(markdown, { breaks: true, gfm: true }) as string;
+  } catch (err) {
+    console.warn("marked failed to parse markdown:", err); // non-critical: return raw text as fallback
+    return markdown;
+  }
 }
 
 export function renderMarkdownWithLinks(

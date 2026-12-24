@@ -69,6 +69,7 @@ export const assignPlayerRoleHandler = async (request: any) => {
 
     return { message: 'Player role assigned successfully' };
 };
+// fallow-ignore-next-line unused-export
 export const assignPlayerRole = onCall(assignPlayerRoleHandler);
 
 export const setUserRoleHandler = async (request: any) => {
@@ -90,6 +91,7 @@ export const setUserRoleHandler = async (request: any) => {
     logger.log(`Role ${role} set for user ${uid} by ${request.auth.uid}`);
     return { message: `Role ${role} set for user ${uid}` }
 };
+// fallow-ignore-next-line unused-export
 export const setUserRole = onCall<SetUserRoleData>(setUserRoleHandler);
 
 interface SetUserDisplayNameData {
@@ -114,6 +116,7 @@ export const setUserDisplayNameHandler = async (request: any) => {
     logger.log(`Display name set for user ${uid} by ${request.auth.uid}`);
     return { message: `Display name set for user ${uid}` };
 };
+// fallow-ignore-next-line unused-export
 export const setUserDisplayName = onCall<SetUserDisplayNameData>(setUserDisplayNameHandler);
 
 // Function to list all users (admin only)
@@ -142,6 +145,7 @@ export const listUsersHandler = async (request: any) => {
         throw new HttpsError('internal', 'Failed to list users');
     }
 };
+// fallow-ignore-next-line unused-export
 export const listUsers = onCall(listUsersHandler);
 
 // export const helloWorld = onRequest((request, response) => {

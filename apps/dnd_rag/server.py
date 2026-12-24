@@ -231,7 +231,7 @@ def _load_index() -> None:
         _step("Configuring OpenAI LLM...")
         global _openai_client
         Settings.callback_manager = CallbackManager([_LLMUsageCallback()])
-        Settings.llm = OpenAI(model="gpt-4o-mini", api_key=OPENAI_API_KEY)
+        Settings.llm = OpenAI(model="gpt-6-luna", api_key=OPENAI_API_KEY)
         _openai_client = _openai_lib.OpenAI(api_key=OPENAI_API_KEY)
 
         if USE_OPENAI_EMBEDDINGS:
@@ -489,7 +489,7 @@ async def generate_npcs_endpoint(req: NpcRequest):
                 tokens_used = 0
                 try:
                     stream = _openai_client.chat.completions.create(
-                        model="gpt-4o-mini",
+                        model="gpt-6-luna",
                         messages=[{"role": "user", "content": prompt}],
                         stream=True,
                         stream_options={"include_usage": True},
@@ -553,7 +553,7 @@ async def generate_shops_endpoint(req: ShopRequest):
                 tokens_used = 0
                 try:
                     stream = _openai_client.chat.completions.create(
-                        model="gpt-4o-mini",
+                        model="gpt-6-luna",
                         messages=[{"role": "user", "content": prompt}],
                         stream=True,
                         stream_options={"include_usage": True},
@@ -1095,7 +1095,7 @@ async def session_next_steps_endpoint(req: SessionNextStepsRequest):
                 tokens_used = 0
                 try:
                     stream = _openai_client.chat.completions.create(
-                        model="gpt-4o-mini",
+                        model="gpt-6-luna",
                         messages=[{"role": "user", "content": prompt}],
                         stream=True,
                         stream_options={"include_usage": True},
